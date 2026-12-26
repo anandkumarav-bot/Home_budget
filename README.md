@@ -1,1 +1,23 @@
-# Home_budget
+# ಮನೆ ಬಜೆಟ್ (Mane Budget) 1.2
+
+## GitHub ಗೆ ಹಾಕುವುದು
+1. ಹೊಸ repository ಮಾಡಿ: `mane-budget` (ಈ app ಗೆ ಮಾತ್ರ).
+2. Add file → Upload files: zip ಒಳಗಿನ ಎಲ್ಲಾ files ಹಾಕಿ → Commit.
+3. Settings → Pages → Deploy from a branch → `main` / `(root)` → Save.
+4. ಕೆಲವು ನಿಮಿಷಗಳ ನಂತರ `https://<username>.github.io/mane-budget/` ತೆರೆಯಿರಿ.
+5. Android Chrome → ⋮ → Add to Home screen / Install app.
+
+## ಗಮನಿಸಿ
+- ಡೇಟಾ ಈ ಫೋನ್‌ನ browser ನಲ್ಲಿ ಮಾತ್ರ ಇರುತ್ತದೆ. Browser data ಅಳಿಸಿದರೆ ಹೋಗುತ್ತದೆ; ವಾರಕ್ಕೊಮ್ಮೆ Backup ತೆಗೆಯಿರಿ.
+- Claude ನಲ್ಲಿ ಹಾಕಿದ ಡೇಟಾ ತರಲು: ಅಲ್ಲಿ ⚙ → Backup, ಇಲ್ಲಿ ⚙ → Restore.
+- Backup file ಗಳನ್ನು GitHub ಗೆ ಹಾಕಬೇಡಿ.
+
+## Google Drive ಜೋಡಣೆ (ಒಂದು ಬಾರಿ)
+1. https://console.cloud.google.com → New project "Mane Budget".
+2. APIs & Services → Library → Google Drive API → Enable.
+3. Google Auth Platform (OAuth consent screen): External; app name ಮತ್ತು ನಿಮ್ಮ email; Audience → Test users → ನಿಮ್ಮ Gmail ಸೇರಿಸಿ.
+4. Clients → Create client → Web application → Authorized JavaScript origins: `https://<username>.github.io` (ಕೊನೆಯಲ್ಲಿ / ಅಥವಾ repository ಹೆಸರು ಬೇಡ) → Create.
+5. Client ID copy ಮಾಡಿ, app ನಲ್ಲಿ ⚙ → Google Drive → ID ಉಳಿಸಿ → Drive ಗೆ ಉಳಿಸಿ → ನಿಮ್ಮ account ಆರಿಸಿ Allow.
+Client secret ಬೇಕಿಲ್ಲ; ಅದನ್ನು ಎಲ್ಲೂ ಹಾಕಬೇಡಿ.
+
+Restore: ⚙ → Restore → file ಆರಿಸಿ → Drive → Home Budget → ವರ್ಷ → ತಿಂಗಳು.
