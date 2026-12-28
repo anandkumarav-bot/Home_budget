@@ -242,7 +242,7 @@ function langBoot(){
 }
 langBoot();
 /* ================= basics ================= */
-const APP='mane-budget',FORMAT=1,APP_VER='1.2',BK_PREFIX='Mane Budget Backup',LS_KEY='mb.v1';
+const APP='mane-budget',FORMAT=1,APP_VER='1.3',BK_PREFIX='Mane Budget Backup',LS_KEY='mb.v1';
 const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>Array.from((r||document).querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r2=x=>Math.round((+x||0)*100)/100;
@@ -276,7 +276,7 @@ const HS_DAILY=[0,1,2,3,14,32],HS_FUEL=32;
 const SAL_EARN=['basic','da','hra','cca','med','spl','arr'];
 const SAL_DEDS=['nps','gpf','gis','kgid','kgid2','kgid3','kgid4','kgid5','kgid6','kgid7','kgid8','kgid9','kgid10','pt','tds','lic','medd','fa','kgidl','srd','sln','oth'];
 /* the three apps' own pages in Claude (owner-only links; editable in the link settings) */
-const LINK_URLS={hs:'',sal:'',sip:''};
+const LINK_URLS={hs:'https://anandkumarav-bot.github.io/homestock/',sal:'https://anandkumarav-bot.github.io/salary/',sip:'https://anandkumarav-bot.github.io/sip-track/'};
 const emptyLink=()=>({hs:null,sip:null,sal:null,skip:[],actual:{},paise:true,ana:{loans:[],other:0,ke:7,proj:null},ac:{hs:'',sip:'',sal:''},map:Object.assign({},LINK_DEF),tol:0,salShift:1,urls:Object.assign({},LINK_URLS)});
 function normLink(L){
   const out=emptyLink();if(!L||typeof L!=='object')return out;
@@ -290,7 +290,7 @@ function normLink(L){
   if(L.ac&&typeof L.ac==='object')for(const k in out.ac){if(typeof L.ac[k]==='string')out.ac[k]=L.ac[k];}
   const t=num(L.tol);out.tol=t>=0?r2(t):0;if(!L.paise&&out.tol===10)out.tol=0;
   if(L.actual&&typeof L.actual==='object')for(const id in L.actual){const a=L.actual[id]||{};if(isFinite(num(a.v))&&isDate(a.d))out.actual[id]={v:r2(num(a.v)),d:a.d};}out.salShift=+L.salShift===0?0:1;
-  if(L.urls&&typeof L.urls==='object')for(const k in LINK_URLS){const u=L.urls[k];if(typeof u==='string'&&(u===''||/^https:\/\/[^\s"'<>]+$/.test(u)))out.urls[k]=u;}
+  if(L.urls&&typeof L.urls==='object')for(const k in LINK_URLS){const u=L.urls[k];if(typeof u==='string'&&/^https:\/\/[^\s"'<>]+$/.test(u))out.urls[k]=u;}
   return out;
 }
 const istDate=iso=>{const t=new Date(iso);if(!iso||isNaN(t))return null;const p=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(t),g=k=>(p.find(x=>x.type===k)||{}).value;return g('year')+'-'+g('month')+'-'+g('day');};
@@ -1974,6 +1974,7 @@ window.__mb={Stat,get S(){return S;},UI,linkRows,monthStats,planOf,balances,make
 boot();
 })();
 </script>
-<script>if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(function(){});</script>
+<script>if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(function(){});
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persisted().then(function(p){if(!p)navigator.storage.persist();}).catch(function(){});}catch(e){}</script>
 </body>
 </html>
