@@ -201,6 +201,15 @@ body.sh #sheetBg,body.sh #sheet{display:block}
 .lkpick{display:inline-flex;align-items:center;justify-content:center}
 .empty{text-align:center;padding:28px 10px;color:var(--muted)}
 .setup .hero h2{color:var(--hero-ink);margin:0 0 4px;font-size:22px}
+@media print{
+  header.top,#banner,#tabs,#toast,#sheet,#sheetBg,.row-btns,.no-print,button{display:none!important}
+  body,#app,#main{background:#fff!important;color:#000!important;padding:0!important;margin:0!important;max-width:none!important}
+  .card{box-shadow:none!important;border:1px solid #bbb!important;break-inside:avoid;background:#fff!important;color:#000!important}
+  .print-head{display:block!important}
+  .kpi{background:#fff!important;border:1px solid #bbb!important}
+  .kpi *,.card *{color:#000!important}
+}
+.print-head{display:none;margin:0 0 8px}
 </style>
 </head>
 <body>
@@ -242,7 +251,7 @@ function langBoot(){
 }
 langBoot();
 /* ================= basics ================= */
-const APP='mane-budget',FORMAT=1,APP_VER='1.3',BK_PREFIX='Mane Budget Backup',LS_KEY='mb.v1';
+const APP='mane-budget',FORMAT=1,APP_VER='1.4',BK_PREFIX='Mane Budget Backup',LS_KEY='mb.v1';
 const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>Array.from((r||document).querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r2=x=>Math.round((+x||0)*100)/100;
@@ -1248,7 +1257,7 @@ function txListHTML(){
 /* ---------- report ---------- */
 function viewReport(){
   const m=UI.m,st=monthStats(m);
-  let h='<h3 style="margin:4px 0 10px">'+esc(monName(m))+(EN?" report</h3>":' ವರದಿ</h3>');
+  let h='<div class="print-head"><b>'+(EN?'Mane Budget':'ಮನೆ ಬಜೆಟ್')+'</b> · '+esc(monName(m))+'</div><h3 style="margin:4px 0 10px">'+esc(monName(m))+(EN?" report</h3>":' ವರದಿ</h3>');
   {const g={};st.tx.forEach(t=>{if(t.t==='exp')g[t.c]=(g[t.c]||0)+t.a;});const it=Object.keys(g).sort((a,b)=>g[b]-g[a]);const top=it.slice(0,5).map(c=>[catName(c),g[c]]);if(it.length>5)top.push([(EN?"Others":'ಉಳಿದವು'),sum(it.slice(5).map(c=>g[c]))]);if(it.length)h+=(EN?"<div class=\"card\"><h3>Where the spending went</h3>":'<div class="card"><h3>ಖರ್ಚು ಎಲ್ಲಿಗೆ ಹೋಯಿತು</h3>')+donut(top)+'</div>';}
   h+=(EN?"<div class=\"kpis\"><div class=\"kpi\"><small>Income received</small><b class=\"pos\">":'<div class="kpis"><div class="kpi"><small>ಬಂದ ಆದಾಯ</small><b class="pos">')+inr(st.inc)+(EN?"</b></div><div class=\"kpi\"><small>Total spent</small><b>":'</b></div><div class="kpi"><small>ಒಟ್ಟು ಖರ್ಚು</small><b>')+inr(st.exp)+'</b></div>'+
     (EN?"<div class=\"kpi\"><small>Went to savings / investment</small><b>":'<div class="kpi"><small>ಉಳಿತಾಯ / ಹೂಡಿಕೆಗೆ ಹೋದದ್ದು</small><b>')+inr(st.save)+'</b><small>'+(st.inc>0?Math.round(st.save/st.inc*100)+(EN?"% of income":'% ಆದಾಯ'):'')+'</small></div>'+
@@ -1281,7 +1290,10 @@ function viewReport(){
     ts.map(x=>'<div class="tr"><span>'+esc(monShort(x.m))+(EN?"</span><div class=\"bb\" title=\"Income ":'</span><div class="bb" title="ಆದಾಯ ')+inr(x.inc)+(EN?", spent ":', ಖರ್ಚು ')+inr(x.exp)+'"><i class="inc" style="width:'+(x.inc/tm*100).toFixed(1)+'%"></i><i class="exp" style="width:'+(x.exp/tm*100).toFixed(1)+'%"></i><span class="small muted">'+inr(x.inc)+' / '+inr(x.exp)+'</span></div></div>').join('')+'</div>';
   {const lr=linkRows(m).filter(r=>r.status!=='ok');if(S.link.hs||S.link.sip||S.link.sal)h+='<div class="card'+(lr.length?' warnc':'')+(EN?"\"><div class=\"ch\"><h3>Other apps match</h3><span class=\"small\">":'"><div class="ch"><h3>ಇತರೆ ಆ್ಯಪ್ ಹೊಂದಿಕೆ</h3><span class="small">')+(lr.length?lr.length+(EN?(lr.length===1?" warning":" warnings"):' ಎಚ್ಚರಿಕೆ'):(EN?"✓ Fine":'✓ ಸರಿ'))+(EN?"</span></div><button class=\"link\" data-act=\"tab\" data-tab=\"link\">See details ›</button></div>":'</span></div><button class="link" data-act="tab" data-tab="link">ವಿವರ ನೋಡಿ ›</button></div>');}
   h+=closeCard(m,st);
-  h+=(EN?"<div class=\"row-btns\"><button class=\"btn ghost sm\" data-act=\"csv\">This month's entries as Excel (CSV)</button></div>":'<div class="row-btns"><button class="btn ghost sm" data-act="csv">ಈ ತಿಂಗಳ entries Excel (CSV) ಆಗಿ</button></div>');
+  h+='<div class="row-btns"><button class="btn ghost sm" data-act="csv">'+(EN?"This month's entries as Excel (CSV)":'ಈ ತಿಂಗಳ entries Excel (CSV) ಆಗಿ')+'</button>'+
+    (canShareFiles()?'<button class="btn ghost sm" data-act="csvShare">'+(EN?"Send Excel to Drive":'Excel ಅನ್ನು Drive ಗೆ ಕಳುಹಿಸಿ')+'</button>':'')+
+    '<button class="btn ghost sm" data-act="pdf">'+(EN?"This month's report as PDF":'ಈ ತಿಂಗಳ ವರದಿ PDF ಆಗಿ')+'</button></div>'+
+    '<p class="small muted no-print" style="margin:6px 0 0">'+(EN?"In Drive, keep them in Home Budget → ":'Drive ನಲ್ಲಿ Home Budget → ')+esc(m.slice(0,4))+' → '+esc(m.slice(5))+(EN?" folder.":' ಫೋಲ್ಡರ್‌ನಲ್ಲಿ ಇಡಿ.')+'</p>';
   return h;
 }
 function closeCard(m,st){
@@ -1528,6 +1540,12 @@ const hasCrypto=()=>!!(window.crypto&&crypto.subtle&&crypto.getRandomValues);
 const bkLockOn=()=>{try{return hasCrypto()&&localStorage.getItem('mb_bk_lock')==='1';}catch(e){return false;}};
 const isSA=()=>!(window.claude&&window.claude.use);
 async function dlNs(){try{if(window.claude&&claude.use)return await claude.use('downloads');}catch(e){}return null;}
+function csvText(m,st){
+    const q=v=>{v=String(v==null?'':v);if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"';};
+    const lines=[[(EN?"Date":'ದಿನಾಂಕ'),(EN?"Type":'ವಿಧ'),(EN?"Category":'ವಿಭಾಗ'),(EN?"Amount":'ಮೊತ್ತ'),(EN?"Account":'ಖಾತೆ'),(EN?"To account":'ವರ್ಗಾವಣೆ ಖಾತೆಗೆ'),(EN?"Note":'ವಿವರ'),(EN?"Avoidable":'ಅನಗತ್ಯ'),(EN?"Unplanned":'ಯೋಜನೆ ಇಲ್ಲ'),(EN?"Over limit by":'ಮಿತಿ ಮೀರಿದ್ದು')].map(q).join(',')];
+    st.tx.forEach(t=>{const f=st.flags[t.id]||{};lines.push([t.d,t.t==='exp'?(EN?"Spending":'ಖರ್ಚು'):t.t==='inc'?(EN?"Income":'ಆದಾಯ'):(EN?"Transfer":'ವರ್ಗಾವಣೆ'),t.c?catName(t.c):'',t.a,accName(t.ac),t.to?accName(t.to):'',t.n||'',t.w?(EN?"Yes":'ಹೌದು'):'',f.unplanned?(EN?"Yes":'ಹೌದು'):'',f.over||''].map(q).join(','));});
+  return{txt:'\ufeff'+lines.join('\r\n'),name:'Mane Budget '+m+'.csv'};
+}
 function canShareFiles(){try{return!!(navigator.canShare&&navigator.share&&navigator.canShare({files:[new File(['x'],'a.txt',{type:'text/plain'})]}));}catch(e){return false;}}
 function b64Bytes(u8){let s='';for(let i=0;i<u8.length;i+=0x8000)s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(s);}
 const b64u8=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -1922,12 +1940,24 @@ const ACT={
     const bad=$$('[data-lurl]').find(x=>x.value.trim()&&!/^https:\/\/[^\s"'<>]+$/.test(x.value.trim()));if(bad)return toast((EN?"The link must start with https://":'Link https:// ನಿಂದ ಶುರುವಾಗಬೇಕು'),{kind:'bad'});
     S.link.tol=r2(t);S.link.salShift=+$('#lkShift').value===0?0:1;$$('[data-lmap]').forEach(x=>{S.link.map[x.dataset.lmap]=x.value;});$$('[data-lac]').forEach(x=>{S.link.ac[x.dataset.lac]=x.value;});$$('[data-lurl]').forEach(x=>{S.link.urls[x.dataset.lurl]=x.value.trim();});
     render.force=true;render();persist(()=>Store.saveLink(),(EN?"✓ Saved":'✓ ಉಳಿಸಲಾಯಿತು'),ok=>{if(!ok){S.link=old;render.force=true;render();}});},
+  csvShare:async()=>{
+    const m=UI.m,st=monthStats(m);if(!st.tx.length)return toast((EN?"No entries this month":'ಈ ತಿಂಗಳು entries ಇಲ್ಲ'));
+    const r=csvText(m,st);
+    try{await navigator.share({files:[new File([r.txt],r.name,{type:'text/csv'})],title:r.name});toast((EN?"✓ Sent":'✓ ಕಳುಹಿಸಲಾಯಿತು'));}
+    catch(e){if(e&&e.name==='AbortError')return toast((EN?"Cancelled":'ರದ್ದು ಮಾಡಲಾಯಿತು'));console.error(e);toast((EN?"Share did not open, use the Excel button":'Share ತೆರೆಯಲಿಲ್ಲ, Excel ಬಟನ್ ಬಳಸಿ'),{kind:'bad'});}
+  },
+  pdf:()=>{
+    const m=UI.m;if(UI.tab!=='report'){UI.tab='report';render.force=true;render();}
+    const old=document.title;document.title='Mane Budget '+m+' report';
+    const back=()=>{document.title=old;window.removeEventListener('afterprint',back);};
+    window.addEventListener('afterprint',back);
+    try{window.print();toast((EN?"Choose \"Save as PDF\" in the print screen":'Print ಪರದೆಯಲ್ಲಿ "Save as PDF" ಆರಿಸಿ'),{ms:6000});}
+    catch(e){back();toast((EN?"Printing is not allowed in this view. Open the installed app.":'ಈ view ನಲ್ಲಿ print ಆಗುವುದಿಲ್ಲ. ಫೋನ್‌ನ app ನಲ್ಲಿ ತೆರೆಯಿರಿ.'),{kind:'bad'});}
+    setTimeout(back,60000);
+  },
   csv:async()=>{
     const m=UI.m,st=monthStats(m);if(!st.tx.length)return toast((EN?"No entries this month":'ಈ ತಿಂಗಳು entries ಇಲ್ಲ'));
-    const q=v=>{v=String(v==null?'':v);if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"';};
-    const lines=[[(EN?"Date":'ದಿನಾಂಕ'),(EN?"Type":'ವಿಧ'),(EN?"Category":'ವಿಭಾಗ'),(EN?"Amount":'ಮೊತ್ತ'),(EN?"Account":'ಖಾತೆ'),(EN?"To account":'ವರ್ಗಾವಣೆ ಖಾತೆಗೆ'),(EN?"Note":'ವಿವರ'),(EN?"Avoidable":'ಅನಗತ್ಯ'),(EN?"Unplanned":'ಯೋಜನೆ ಇಲ್ಲ'),(EN?"Over limit by":'ಮಿತಿ ಮೀರಿದ್ದು')].map(q).join(',')];
-    st.tx.forEach(t=>{const f=st.flags[t.id]||{};lines.push([t.d,t.t==='exp'?(EN?"Spending":'ಖರ್ಚು'):t.t==='inc'?(EN?"Income":'ಆದಾಯ'):(EN?"Transfer":'ವರ್ಗಾವಣೆ'),t.c?catName(t.c):'',t.a,accName(t.ac),t.to?accName(t.to):'',t.n||'',t.w?(EN?"Yes":'ಹೌದು'):'',f.unplanned?(EN?"Yes":'ಹೌದು'):'',f.over||''].map(q).join(','));});
-    const txt='\ufeff'+lines.join('\r\n'),name='Mane Budget '+m+'.csv';
+    const {txt,name}=csvText(m,st);
     const dl=await dlNs();
     if(dl){try{await dl.save({filename:name,data:txt});toast('✓ '+name+(EN?" Saved":' ಉಳಿಸಲಾಯಿತು'));}catch(e){if(!e||e.code!=='declined')toast((EN?"Could not save the file":'File ಉಳಿಸಲು ಆಗಲಿಲ್ಲ'),{kind:'bad'});else toast((EN?"Cancelled":'ರದ್ದು ಮಾಡಲಾಯಿತು'));}return;}
     if(isSA()){try{anchorSave(name,txt,'text/csv');toast((EN?"✓ Download started":'✓ Download ಶುರುವಾಯಿತು'));}catch(e){toast((EN?"Download failed":'Download ಆಗಲಿಲ್ಲ'),{kind:'bad'});}return;}
@@ -1972,9 +2002,39 @@ async function boot(){
 }
 window.__mb={Stat,get S(){return S;},UI,linkRows,monthStats,planOf,balances,makeBackup,readBackupText,normalize,Store,Demo,ACT,sampleData};
 boot();
+/* updates: a new version takes over by itself; pull down from the top of the installed app to check now */
+(function(){
+  try{var pv=localStorage.getItem('mb_seen_ver');localStorage.setItem('mb_seen_ver',APP_VER);
+    if(pv&&pv!==APP_VER)setTimeout(function(){toast(EN?('✓ Mane Budget updated to '+APP_VER):('✓ ಮನೆ ಬಜೆಟ್ '+APP_VER+' ಗೆ update ಆಗಿದೆ'),{ms:5000});},800);}catch(e){}
+  if(!('serviceWorker' in navigator)||location.protocol!=='https:')return;
+  var busy=function(){var a=document.activeElement;return document.body.classList.contains('sh')||!!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName));};
+  var hadCtl=!!navigator.serviceWorker.controller,done=false;
+  navigator.serviceWorker.addEventListener('controllerchange',function(){
+    if(!hadCtl||done)return;done=true;
+    if(busy()){toast(EN?'A new version is ready; it opens next time':'ಹೊಸ ಆವೃತ್ತಿ ಬಂದಿದೆ, ಮುಂದಿನ ಬಾರಿ ತೆರೆದಾಗ ಬರುತ್ತದೆ',{ms:5000});return;}
+    location.reload();});
+  var check=function(){return navigator.serviceWorker.getRegistration().then(function(r){return r&&r.update();}).catch(function(){});};
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')check();});
+  var sa=window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches;
+  if(!sa)return; /* in a Chrome tab, Chrome's own pull-down refresh does this */
+  var ind=document.createElement('div');ind.id='ptr';ind.setAttribute('role','status');
+  ind.style.cssText='position:fixed;left:0;right:0;top:0;z-index:40;display:none;align-items:flex-end;justify-content:center;padding-bottom:8px;font-size:13px;font-weight:600;background:var(--accent,#0a6b5e);color:#fff;overflow:hidden;height:0';
+  document.body.appendChild(ind);
+  var y0=null,dy=0,LIM=110;
+  window.addEventListener('touchstart',function(e){y0=(window.scrollY<=0&&e.touches.length===1&&!busy())?e.touches[0].clientY:null;dy=0;},{passive:true});
+  window.addEventListener('touchmove',function(e){if(y0==null)return;dy=e.touches[0].clientY-y0;
+    if(dy<=0){ind.style.display='none';return;}
+    ind.style.display='flex';ind.style.height=Math.min(dy/2,70)+'px';
+    ind.textContent=dy>LIM?(EN?'Release to update':'ಬಿಡಿ, update ಆಗುತ್ತದೆ'):(EN?'Pull down to update':'update ಗೆ ಕೆಳಗೆ ಎಳೆಯಿರಿ');},{passive:true});
+  window.addEventListener('touchend',function(){if(y0==null)return;y0=null;
+    if(dy>LIM&&navigator.onLine!==false){ind.style.height='44px';ind.textContent=EN?'Checking for update…':'update ನೋಡುತ್ತಿದೆ…';
+      check().then(function(){if(!done)location.reload();});}
+    else{if(dy>LIM)toast(EN?'No internet now; try when online':'ಈಗ ನೆಟ್ ಇಲ್ಲ, ನೆಟ್ ಇರುವಾಗ ಮತ್ತೆ ಎಳೆಯಿರಿ');ind.style.display='none';}
+    dy=0;},{passive:true});
+})();
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persisted().then(function(p){if(!p)navigator.storage.persist();}).catch(function(){});}catch(e){}
 })();
 </script>
-<script>if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(function(){});
-try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persisted().then(function(p){if(!p)navigator.storage.persist();}).catch(function(){});}catch(e){}</script>
+<script>if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(function(){});</script>
 </body>
 </html>
