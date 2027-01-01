@@ -187,6 +187,8 @@ table.pvt td,table.pvt th{border-bottom:1px solid var(--line);padding:6px 4px;te
 .tabs button{border:0;background:none;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:11.5px;color:var(--muted);font-weight:600}
 .tabs button span{font-size:19px;line-height:1.1}
 .tabs button.on{color:var(--accent)}
+.help .hbody{padding:0 12px 10px;font-size:14px}.help h4{margin:12px 0 4px}.help ul{margin:6px 0;padding-left:18px}.help li{margin:4px 0}
+.htb{width:100%;border-collapse:collapse;font-size:12.5px;margin:6px 0}.htb th,.htb td{border:1px solid var(--line);padding:4px 5px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
 .tabs button.add span{width:50px;height:50px;border-radius:999px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-size:30px;font-weight:400;margin-top:-18px;box-shadow:0 4px 12px rgba(10,107,94,.35)}
 /* sheet + toast */
 #sheetBg{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:20;display:none}
@@ -229,9 +231,9 @@ body.sh #sheetBg,body.sh #sheet{display:block}
 <nav class="tabs" id="tabs"><div class="in">
   <button data-act="tab" data-tab="home"><span>⌂</span>ಮುಖಪುಟ</button>
   <button data-act="tab" data-tab="plan"><span>▤</span>ಯೋಜನೆ</button>
-  <button class="add" data-act="adjust" aria-label="ಹಣ ಹೊಂದಿಸಿ"><span>⚖</span>ಹೊಂದಿಸಿ</button>
   <button data-act="tab" data-tab="tx"><span>☰</span>ದಾಖಲೆ</button>
   <button data-act="tab" data-tab="report"><span>◔</span>ವಿಶ್ಲೇಷಣೆ</button>
+  <button data-act="tab" data-tab="help"><span>?</span>ಸಹಾಯ</button>
 </div></nav>
 <div id="sheetBg"></div><div id="sheet" role="dialog" aria-modal="true"></div>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -249,12 +251,12 @@ function langBoot(){
   document.title='Mane Budget';
   const put=(sel,v)=>{const e=document.querySelector(sel);if(e)e.lastChild.textContent=v;};
   put('.brand','Mane Budget');put('#main .empty','Opening…');
-  put('.tabs [data-tab=home]','Home');put('.tabs [data-tab=plan]','Plan');put('.tabs .add','Adjust');put('.tabs [data-tab=tx]','Entries');put('.tabs [data-tab=report]','Analysis');
-  [['[data-act=mprev]','Previous month'],['[data-act=mnext]','Next month'],['header [data-tab=more]','More (settings, backup)'],['.tabs .add','Adjust money']].forEach(x=>{const e=document.querySelector(x[0]);if(e)e.setAttribute('aria-label',x[1]);});
+  put('.tabs [data-tab=home]','Home');put('.tabs [data-tab=plan]','Plan');put('.tabs [data-tab=help]','Help');put('.tabs [data-tab=tx]','Entries');put('.tabs [data-tab=report]','Analysis');
+  [['[data-act=mprev]','Previous month'],['[data-act=mnext]','Next month'],['header [data-tab=more]','More (settings, backup)']].forEach(x=>{const e=document.querySelector(x[0]);if(e)e.setAttribute('aria-label',x[1]);});
 }
 langBoot();
 /* ================= basics ================= */
-const APP='mane-budget',FORMAT=1,APP_VER='2.10',BK_PREFIX='Mane Budget Backup',LS_KEY='mb.v1';
+const APP='mane-budget',FORMAT=1,APP_VER='2.11',BK_PREFIX='Mane Budget Backup',LS_KEY='mb.v1';
 const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>Array.from((r||document).querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r2=x=>Math.round((+x||0)*100)/100;
@@ -928,12 +930,12 @@ function render(){
   $('#mLbl').textContent=EN?monName(UI.m).replace(/^(\w{3})\w*/,'$1'):monName(UI.m);
   updateBanner();
   const setupMode=loaded&&!S.settings.setup&&!Demo.on;
-  $('#msw').style.visibility=setupMode||UI.tab==='more'||UI.tab==='cats'||UI.tab==='lend'||UI.tab==='leak'||((UI.tab==='ana'||UI.tab==='report')&&(UI.anaTab||'rep')!=='rep')?'hidden':'visible';
+  $('#msw').style.visibility=setupMode||UI.tab==='help'||UI.tab==='more'||UI.tab==='cats'||UI.tab==='lend'||UI.tab==='leak'||((UI.tab==='ana'||UI.tab==='report')&&(UI.anaTab||'rep')!=='rep')?'hidden':'visible';
   $('#tabs').style.display=setupMode?'none':'';
   $$('#tabs [data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===UI.tab));
   if(!loaded){main.innerHTML=(EN?"<p class=\"empty\" id=\"slow\">Loading data…</p>":'<p class="empty" id="slow">ಡೇಟಾ ತರುತ್ತಿದೆ…</p>');return;}
   if(setupMode){main.innerHTML=viewSetup();return;}
-  const v={home:viewHome,plan:viewPlan,tx:viewTx,report:viewAna,more:viewMore,cats:viewCats,link:viewLink,ana:viewAna,card:viewCard,save:viewSave,lend:viewLend,leak:viewLeak}[UI.tab]||viewHome;
+  const v={home:viewHome,plan:viewPlan,tx:viewTx,report:viewAna,more:viewMore,cats:viewCats,link:viewLink,ana:viewAna,card:viewCard,save:viewSave,lend:viewLend,leak:viewLeak,help:viewHelp}[UI.tab]||viewHome;
   main.innerHTML=v();
   
 }
@@ -951,6 +953,93 @@ function viewSetup(){
   (EN?"<div class=\"card\"><h3>3. Next</h3><p class=\"muted small\">21 categories are ready: household, EMI, RD, SIP, Sukanya Samriddhi, petrol, bills and more. Enter each amount on the <b>Plan</b> page. To rename or add, use ⚙ → Categories.</p></div>":'<div class="card"><h3>3. ಮುಂದೆ</h3><p class="muted small">ಮನೆ ಖರ್ಚು, EMI, RD, SIP, ಸುಕನ್ಯಾ ಸಮೃದ್ಧಿ, Petrol, ಬಿಲ್‌ಗಳು ಮುಂತಾದ 21 ವಿಭಾಗಗಳು ಸಿದ್ಧವಿವೆ. ಪ್ರತಿಯೊಂದರ ಮೊತ್ತವನ್ನು <b>ಯೋಜನೆ</b> ಪುಟದಲ್ಲಿ ಹಾಕಿ. ಹೆಸರು ಬದಲಿಸಲು, ಹೊಸದು ಸೇರಿಸಲು ⚙ → ವಿಭಾಗಗಳು.</p></div>')+
   '<div class="row-btns"><button class="btn" style="flex:1" data-act="setupSave"'+(fresh?'':' disabled')+'>'+(fresh?(EN?"Start":'ಶುರು ಮಾಡಿ'):(EN?"Reading data…":'ಡೇಟಾ ಓದುತ್ತಿದೆ…'))+'</button></div>'+
   (EN?"<div class=\"row-btns\"><button class=\"btn ghost\" style=\"flex:1\" data-act=\"demoOn\">See with sample data</button><button class=\"btn ghost\" style=\"flex:1\" data-act=\"restore\">Restore from backup</button></div></div>":'<div class="row-btns"><button class="btn ghost" style="flex:1" data-act="demoOn">ಮಾದರಿ ಡೇಟಾದೊಂದಿಗೆ ನೋಡಿ</button><button class="btn ghost" style="flex:1" data-act="restore">Backup ನಿಂದ Restore</button></div></div>');
+}
+
+/* ---------- help: menu by menu, with examples ---------- */
+function viewHelp(){
+  const sec=(k,t,body)=>'<details class="grp help" data-g="h_'+k+'"'+(UI.open['h_'+k]?' open':'')+'><summary><span>'+t+'</span></summary><div class="hbody">'+body+'</div></details>';
+  const ul=a=>'<ul>'+a.map(x=>'<li>'+x+'</li>').join('')+'</ul>';
+  const h4=t=>'<h4>'+t+'</h4>';
+  const ex=t=>'<p class="notice"><b>ಉದಾಹರಣೆ:</b> '+t+'</p>';
+  const tb=rows=>'<table class="htb">'+rows.map((r,i)=>'<tr>'+r.map(c=>i?'<td>'+c+'</td>':'<th>'+c+'</th>').join('')+'</tr>').join('')+'</table>';
+  const svg=(inner,label)=>'<svg viewBox="0 0 300 130" width="100%" role="img" aria-label="'+label+'" style="max-width:340px;display:block;margin:6px auto;font-size:10px;fill:currentColor">'+inner+'</svg>';
+  const bars=svg('<path d="M34 10V105H290" stroke="currentColor" fill="none"/><text x="4" y="108">0</text><text x="4" y="62">20k</text><text x="4" y="16">40k</text><rect x="55" y="15" width="34" height="90" fill="#0a6b5e"/><rect x="95" y="38" width="34" height="67" fill="#c77b2a"/><rect x="170" y="15" width="34" height="90" fill="#0a6b5e"/><rect x="210" y="60" width="34" height="45" fill="#c77b2a"/><text x="75" y="120">ಜನವರಿ</text><text x="185" y="120">ಫೆಬ್ರವರಿ</text>','bar chart');
+  const donut=svg('<g transform="translate(70 65) rotate(-90)" fill="none" stroke-width="22"><circle r="40" stroke="#0a6b5e" pathLength="100" stroke-dasharray="50 100"/><circle r="40" stroke="#c77b2a" pathLength="100" stroke-dasharray="30 100" stroke-dashoffset="-50"/><circle r="40" stroke="#7a5ac2" pathLength="100" stroke-dasharray="20 100" stroke-dashoffset="-80"/></g><text x="145" y="45"><tspan fill="#0a6b5e">■</tspan> ದಿನಸಿ 50% = ₹5,000</text><text x="145" y="70"><tspan fill="#c77b2a">■</tspan> Medicine 30% = ₹3,000</text><text x="145" y="95"><tspan fill="#7a5ac2">■</tspan> ಇತರೆ 20% = ₹2,000</text>','donut chart');
+  const line=svg('<path d="M34 10V105H290" stroke="currentColor" fill="none"/><polyline points="55,80 110,62 165,70 220,40 275,30" fill="none" stroke="#0a6b5e" stroke-width="3"/><text x="45" y="120">ಜನ</text><text x="100" y="120">ಫೆಬ್ರ</text><text x="155" y="120">ಮಾರ್ಚ್</text><text x="210" y="120">ಏಪ್ರಿ</text><text x="262" y="120">ಮೇ</text><text x="4" y="16">₹</text>','line chart');
+  let h='<h2>Help · ಸಹಾಯ</h2><p class="muted small" style="margin-top:0">ವಿಷಯ ಒತ್ತಿದರೆ ತೆರೆಯುತ್ತದೆ. ಇಲ್ಲಿನ ಮೊತ್ತಗಳೆಲ್ಲ ಉದಾಹರಣೆಗೆ ಮಾತ್ರ.</p>';
+
+  h+=sec('basic','1. ಮೂಲ ನಿಯಮ (ಮೊದಲು ಓದಿ)',
+    ul(['<b>ಆದಾಯ:</b> ಬಂದ ಹಣ (ಸಂಬಳ, ಬಾಡಿಗೆ, ಬಡ್ಡಿ).','<b>ಖರ್ಚು:</b> ವಾಪಸ್ ಬರದೆ ಹೋದ ಹಣ (ದಿನಸಿ, ಔಷಧ).','<b>ಉಳಿತಾಯ:</b> ನಿಮ್ಮದೇ ಹಣ ಬೇರೆ ಕಡೆ ಇಟ್ಟದ್ದು (RD, SIP, LIC).','<b>ವರ್ಗಾವಣೆ:</b> ನಿಮ್ಮ ಒಂದು ಖಾತೆಯಿಂದ ಇನ್ನೊಂದಕ್ಕೆ (Bank → Cash). ಖರ್ಚಲ್ಲ.','<b>ಖಾತೆ:</b> ಹಣ ಇರುವ ಜಾಗ: Bank, Cash, Post Office SB, Credit card.','<b>Head:</b> ಹಣ ಯಾವುದಕ್ಕೆ ಹೋಯಿತು / ಎಲ್ಲಿಂದ ಬಂತು ಎಂಬ ಹೆಸರು.'])+
+    h4('ಮುಖ್ಯ ಸೂತ್ರ')+'<p><b>ಉಳಿಕೆ = ಹಿಂದಿನ ಉಳಿಕೆ + ಆದಾಯ − ಖರ್ಚು − ಉಳಿತಾಯ</b></p>'+
+    ex('ಹಿಂದಿನ ಉಳಿಕೆ ₹10,000 + ಸಂಬಳ ₹40,000 − ಖರ್ಚು ₹15,000 − RD ₹5,000 = <b>₹30,000</b>. ಇದು ಮುಂದಿನ ತಿಂಗಳ "ಹಿಂದಿನ ಉಳಿಕೆ".'));
+
+  h+=sec('start','2. ಆರಂಭ ಮಾಡುವುದು',
+    ul(['⚙ → <b>ಆರಂಭದ ವಿವರ</b> (ಅಥವಾ ಮುಖಪುಟ → ಪೈಸೆ ಲೆಕ್ಕ → ಆರಂಭದ ಹಣ ✎).','<b>ಆರಂಭದ ತಿಂಗಳು:</b> ಲೆಕ್ಕ ಶುರುವಾಗುವ ತಿಂಗಳು. ಅದಕ್ಕಿಂತ ಹಿಂದಿನ entries ಲೆಕ್ಕಕ್ಕೆ ಬರುವುದಿಲ್ಲ.','<b>ಆರಂಭದ ಹಣ:</b> ಆ ತಿಂಗಳ 1ನೇ ತಾರೀಕು Bank / Cash ನಲ್ಲಿ ಇದ್ದ ಹಣ. ಇದು ಆದಾಯವಲ್ಲ.'])+
+    ex('1ನೇ ತಾರೀಕು Bank ನಲ್ಲಿ ₹20,000, ಕೈಯಲ್ಲಿ ₹500 ಇದ್ದರೆ, Bank box ನಲ್ಲಿ 20000, Cash box ನಲ್ಲಿ 500 ಹಾಕಿ ಉಳಿಸಿ.'));
+
+  h+=sec('home','3. ಮುಖಪುಟ (⌂) – ಪ್ರತಿ card',
+    h4('ಮೇಲಿನ ದೊಡ್ಡ ಮೊತ್ತ')+ul(['"ಈ ತಿಂಗಳು ಉಳಿದಿರುವ ಹಣ" = ಸಂಬಳ/ಆದಾಯ + ಹಿಂದಿನ ಉಳಿಕೆ − ಹೋದ ಹಣ (ಖರ್ಚು + ಉಳಿತಾಯ).','ಕೆಳಗಿನ ಪಟ್ಟಿ (bar) ಎಷ್ಟು % ಖರ್ಚಾಗಿದೆ ಎಂದು ತೋರಿಸುತ್ತದೆ. ಸಣ್ಣ ಗೆರೆ = ತಿಂಗಳಲ್ಲಿ ಎಷ್ಟು ದಿನ ಕಳೆದಿದೆ. ಬಣ್ಣ ತುಂಬಿದ್ದು ಗೆರೆ ದಾಟಿದರೆ ಬೇಗ ಖರ್ಚಾಗುತ್ತಿದೆ.','<b>⚖ ಹಣ ಹೊಂದಿಸಿ:</b> ನಿಜವಾದ ಹಣ ಮತ್ತು app ಲೆಕ್ಕ ಸರಿಪಡಿಸಲು (ವಿಷಯ 7).'])+
+    h4('ನನ್ನ ಎಲ್ಲಾ app ಗಳು')+'<p>ಬಜೆಟ್, ಸಂಬಳ, ಮನೆ ಸ್ಟಾಕ್, SIP Tracker, ಸಾಲ, Credit card, ಉಳಿತಾಯ, ಕೊಟ್ಟ ಹಣ, ಲೆಕ್ಕ ಸಿಗದ ಹಣ, Backup. ಬೇರೆ app ತೆರೆದಾಗ ಮೇಲಿನ <b>← ಮನೆ ಬಜೆಟ್</b> ಒತ್ತಿ ವಾಪಸ್ ಬನ್ನಿ.</p>'+
+    h4('Cards')+tb([['Card','ಏನು ತೋರಿಸುತ್ತದೆ'],['ಅನಗತ್ಯ ಖರ್ಚು','ತಪ್ಪಿಸಬಹುದಿದ್ದ ಖರ್ಚಿನ ಒಟ್ಟು. ಒತ್ತಿದರೆ ಪಟ್ಟಿ.'],['ಆದಾಯ – head-wise','ಹಿಂದಿನ ಉಳಿಕೆ + ಪ್ರತಿ ಆದಾಯ head.'],['ಖರ್ಚು – head-wise','ಪ್ರತಿ ಖರ್ಚಿನ head, ದೊಡ್ಡದು ಮೊದಲು.'],['ಉಳಿತಾಯ – head-wise','RD, SIP, LIC; ಕೊನೆಯಲ್ಲಿ ಮುಂದಿನ ತಿಂಗಳ ಉಳಿಕೆ.'],['ಸಂಬಳ','Gross, ಕಡಿತ, ಕೈಗೆ ಬಂದದ್ದು, ಬಾಕಿ.'],['SIP Dashboard','ಹೂಡಿದ್ದು, ಈಗಿನ ಮೌಲ್ಯ, ಲಾಭ/ನಷ್ಟ.'],['Home Stock','ದಿನದ, ತಿಂಗಳ ಖರೀದಿ, ಇಂಧನ, ಇತರ head, ಮುಗಿದ ಸಾಮಾನು.'],['ಪೈಸೆ ಲೆಕ್ಕ','ಆರಂಭದ ಹಣ + ಆದಾಯ − ಖರ್ಚು = ಇರಬೇಕಾದ ಹಣ.'],['ಇತರೆ app ಹೊಂದಿಕೆ','ವ್ಯತ್ಯಾಸ ಇದ್ದರೆ ಎಚ್ಚರಿಕೆ (ಉದಾ: ಸಂಬಳ ಕಡಿಮೆ).'],['ನಿಗದಿತ ಪಾವತಿಗಳು','ತಾರೀಕು ಹಾಕಿದ EMI / RD / ಬಿಲ್ ಬಾಕಿ.'],['ವಿಭಾಗವಾರು ಉಳಿದ ಹಣ','ನಿರೀಕ್ಷಿತ ಮೊತ್ತದಲ್ಲಿ ಎಷ್ಟು ಹೋಯಿತು.'],['ಎಲ್ಲ ಖಾತೆಗಳಲ್ಲಿ ಈಗ','Bank + Cash + Post Office − card ಬಾಕಿ.']])+
+    h4('ಪೈಸೆ ಲೆಕ್ಕ ತಾಳೆ')+'<p>ಖಾತೆಯ ಸಾಲು ಒತ್ತಿ ನಿಜವಾದ ಮೊತ್ತ ಹಾಕಿದರೆ <b>ಹೋಲಿಕೆ ಮಾತ್ರ</b> ಆಗುತ್ತದೆ, entry ಆಗುವುದಿಲ್ಲ.</p>'+ex('ಲೆಕ್ಕ ₹5,000, ನಿಜ ₹4,800 → "₹200 ಕಡಿಮೆ".'));
+
+  h+=sec('plan','4. ಯೋಜನೆ (▤)',
+    ul(['ಎಲ್ಲವೂ ತಾನಾಗಿ ಬರುತ್ತದೆ; type ಮಾಡಬೇಕಿಲ್ಲ.','ಮೇಲೆ: ಸಂಬಳ/ಆದಾಯ, ಹಿಂದಿನ ಉಳಿಕೆ, ಖರ್ಚು, ಉಳಿದದ್ದು.','ಕೆಳಗೆ ಗುಂಪುವಾರು head. "ನಿರೀಕ್ಷಿತ" = ಹಿಂದಿನ ತಿಂಗಳು / ಸಾಲ / SIP ಆಧಾರದ ಅಂದಾಜು.','‹ › ಒತ್ತಿ ತಿಂಗಳು ಬದಲಿಸಿ.'])+ex('Medicine ನಿರೀಕ್ಷಿತ ₹1,000, ಖರ್ಚು ₹1,300 ಆದರೆ "₹300 ಹೆಚ್ಚು" ಎಂದು ತೋರಿಸುತ್ತದೆ.'));
+
+  h+=sec('tx','5. ದಾಖಲೆ (☰)',
+    ul(['ತಿಂಗಳ ಪ್ರತಿ entry, ದಿನವಾರು. <b>+</b> ಹಸಿರು = ಆದಾಯ, <b>−</b> = ಖರ್ಚು.','ಮೇಲಿನ button ಗಳು (filter) ಮತ್ತು ಹುಡುಕು box ಬಳಸಿ.','entry ಒತ್ತಿದರೆ ತಿದ್ದಬಹುದು / ಅಳಿಸಬಹುದು.','<b>ಗಮನಿಸಿ:</b> Home Stock ನಿಂದ ಬಂದ entry ಅನ್ನು Home Stock ನಲ್ಲೇ ತಿದ್ದಿ. ಇಲ್ಲಿ ತಿದ್ದಿದರೆ ಅದು ಮುಂದೆ ತಾನಾಗಿ update ಆಗುವುದಿಲ್ಲ.'])+
+    tb([['ಗುರುತು','ಅರ್ಥ'],['ಯೋಜನೆ ಇಲ್ಲ','ಆ head ಗೆ ನಿರೀಕ್ಷಿತ ಮೊತ್ತ ಇಲ್ಲ.'],['ಮಿತಿ ಮೀರಿದ್ದು','ನಿರೀಕ್ಷಿತಕ್ಕಿಂತ ಹೆಚ್ಚು.'],['ಅನಗತ್ಯ','ತಪ್ಪಿಸಬಹುದಿದ್ದ ಖರ್ಚು.']]));
+
+  h+=sec('hs','6. ಮನೆ ಸ್ಟಾಕ್ – entry ಹಾಕುವುದು',
+    '<p>ಖರೀದಿ entry ಗೆ <b>+</b>. ಲೆಕ್ಕದ entry ಗೆ <b>Final Account → Smart Entry · ಬೇಗ ಎಂಟ್ರಿ</b>.</p>'+
+    tb([['What happened','ಹೆಚ್ಚುವುದು (Debit)','ಕಡಿಮೆ / ಮೂಲ (Credit)','ಬಜೆಟ್‌ಗೆ?'],['Expense · ಖರ್ಚು','ಖರ್ಚಿನ head','Cash / Bank','ಬರುತ್ತದೆ'],['Investment · ಹೂಡಿಕೆ','RD / LIC','Cash / Bank','ಉಳಿತಾಯವಾಗಿ'],['Income · ಆದಾಯ','Cash / Bank','ಆದಾಯ head','ಬರುತ್ತದೆ (salary ಬಿಟ್ಟು)'],['Loan EMI','ಸಾಲ ಖಾತೆ','Cash / Bank','ಬರುವುದಿಲ್ಲ'],['ಸಾಲ ಪಡೆದದ್ದು','Cash / Bank','ಸಾಲ ಖಾತೆ','ಬರುವುದಿಲ್ಲ'],['ಸಾಲ ತೀರಿಸಿದ್ದು','ಸಾಲ ಖಾತೆ','Cash / Bank','ಬರುವುದಿಲ್ಲ'],['ಯಾರಿಗೋ ಕೊಟ್ಟದ್ದು','ಅವರ ಖಾತೆ','Cash / Bank','ಬರುವುದಿಲ್ಲ'],['ವಾಪಸ್ ಬಂದದ್ದು','Cash / Bank','ಅವರ ಖಾತೆ','ಬರುವುದಿಲ್ಲ']])+
+    '<p><b>"ಬರುವುದಿಲ್ಲ"</b> ಎಂದಿರುವ ಹಣ ಬಜೆಟ್‌ನ Bank / Cash ನಿಂದ ಕಡಿತವಾಗುವುದಿಲ್ಲ. EMI ಅಥವಾ ಕೊಟ್ಟ ಹಣ ಬಜೆಟ್‌ನಲ್ಲಿ ಕಾಣಬೇಕಿದ್ದರೆ ವಿಷಯ 7, 8 ನೋಡಿ.</p>'+
+    ex('Medicine ₹300 Cash ನಲ್ಲಿ: Expense → Spent on: Medicine → Paid from: Cash → 300 → Save entry. ಬಜೆಟ್‌ನಲ್ಲಿ Cash ₹300 ಕಡಿಮೆ, ಖರ್ಚು – head-wise ನಲ್ಲಿ Medicine ₹300.')+
+    ex('Daivik RD ₹1,000: Investment → RD - Daivik → Bank. Bank ₹1,000 ಕಡಿಮೆ, ಉಳಿತಾಯದಲ್ಲಿ RD - Daivik ₹1,000.')+
+    ex('ಬಾಡಿಗೆ ₹5,000 ಬಂತು: Income → Rent Received → Bank.')+
+    ul(['ತಪ್ಪಾದರೆ Latest entries ನಲ್ಲಿ ಮೊತ್ತ (✎) ಒತ್ತಿ ತಿದ್ದಿ; ✕ ಒತ್ತಿದರೆ ಅಳಿಸುತ್ತದೆ.','ಖರೀದಿಯ ದರ × ಪ್ರಮಾಣ ಬಜೆಟ್‌ಗೆ Daily buy / Monthly buy / ಇಂಧನವಾಗಿ ಬರುತ್ತದೆ. <b>ಅದೇ ಖರೀದಿಯನ್ನು Expense ನಲ್ಲಿ ಮತ್ತೆ ಹಾಕಬೇಡಿ.</b>','ದರ 2 kg × ₹60 = ₹120. ಪ್ರಮಾಣ ಅಥವಾ ದರ ಖಾಲಿ ಇದ್ದರೆ ಬಜೆಟ್‌ಗೆ ಬರುವುದಿಲ್ಲ.']));
+
+  h+=sec('adj','7. ಹಣ ಹೊಂದಿಸುವುದು (Adjustments)',
+    '<p>ಮುಖಪುಟ → <b>⚖ ಹಣ ಹೊಂದಿಸಿ</b>. ಬದಲಾದ ಖಾತೆಯಲ್ಲಿ <b>ಈಗ ನಿಜವಾಗಿ ಇರುವ</b> ಮೊತ್ತ ಹಾಕಿ; ವ್ಯತ್ಯಾಸ ಎಲ್ಲಿಗೆ ಎಂದು ಆರಿಸಿ.</p>'+
+    tb([['ಆಯ್ಕೆ','ಏನಾಗುತ್ತದೆ'],['ಒಂದು ಹೆಚ್ಚು, ಒಂದು ಕಡಿಮೆ','ತಾನಾಗಿ ವರ್ಗಾವಣೆ.'],['ಗೊತ್ತಿಲ್ಲ (ಕಡಿಮೆ)','ಲೆಕ್ಕ ಸಿಗದ ಖರ್ಚು.'],['ಯಾರಿಗೋ ಕೊಟ್ಟೆ','"ಕೊಟ್ಟ ಹಣ" ಪಟ್ಟಿಗೆ.'],['ಒಂದು head','ಆ head ನ ಖರ್ಚು / ಆದಾಯ.'],['ಆರಂಭದ ಹಣವೇ ತಪ್ಪು','ಆರಂಭದ ಹಣ ತಿದ್ದುತ್ತದೆ.']])+
+    ex('ATM ನಿಂದ ₹2,000 ತೆಗೆದಿರಿ. ಲೆಕ್ಕ: Bank ₹10,000, Cash ₹500. ಹಾಕಿ: Bank 8000, Cash 2500 → ↔ ₹2,000 ವರ್ಗಾವಣೆ.')+
+    ex('Cash ಲೆಕ್ಕ ₹900, ನಿಜ ₹850 → ₹50 ಎಲ್ಲಿಗೆ? "ಗೊತ್ತಿಲ್ಲ" → ಲೆಕ್ಕ ಸಿಗದ ಖರ್ಚು ₹50.'));
+
+  h+=sec('other','8. ಸಾಲ, Credit card, ಉಳಿತಾಯ, ಕೊಟ್ಟ ಹಣ, ಲೆಕ್ಕ ಸಿಗದ ಹಣ',
+    h4('🏦 ಸಾಲ')+'<p>ವಿಶ್ಲೇಷಣೆ → ಹಣಕಾಸು → <b>+ ಸಾಲ ಸೇರಿಸಿ</b>. ಬಾಕಿ, ಬಡ್ಡಿ, EMI ಹಾಕಿ. EMI "ನಿರೀಕ್ಷಿತ" ಆಗಿ ಕಾಣುತ್ತದೆ; ಹಣ ಕಟ್ಟಿದ entry ತಾನಾಗಿ ಆಗುವುದಿಲ್ಲ.</p>'+
+    h4('💳 Credit card')+'<p>⚙ → ಖಾತೆಗಳು → Credit card ಸೇರಿಸಿ. <b>Card ಖರ್ಚು</b> = ಖರ್ಚು, ಬಾಕಿ ಹೆಚ್ಚುತ್ತದೆ. <b>ಬಿಲ್ ಕಟ್ಟಿದೆ</b> = Bank → card ವರ್ಗಾವಣೆ (ಎರಡನೇ ಸಲ ಖರ್ಚಲ್ಲ).</p>'+ex('Card ನಲ್ಲಿ ₹3,000 ಖರೀದಿ → ಬಾಕಿ ₹3,000. ಬಿಲ್ ಕಟ್ಟಿದರೆ Bank ₹3,000 ಕಡಿಮೆ, ಬಾಕಿ 0.')+
+    h4('🐷 ಉಳಿತಾಯ')+'<p>ಪ್ರತಿ ಉಳಿತಾಯ head: ಈ ತಿಂಗಳು ಮತ್ತು ಆರಂಭದಿಂದ ಒಟ್ಟು. ಬಡ್ಡಿ / ಮಾರುಕಟ್ಟೆ ಮೌಲ್ಯ ಇದರಲ್ಲಿ ಸೇರಿಲ್ಲ.</p>'+
+    h4('🤝 ಕೊಟ್ಟ ಹಣ')+'<p><b>+ ಹಣ ಕೊಟ್ಟಿದ್ದು ಸೇರಿಸಿ</b>: ಯಾರಿಗೆ, ಎಷ್ಟು, ಯಾವ ಖಾತೆ. ವಾಪಸ್ ಬಂದಾಗ ಆ ಹೆಸರು ಒತ್ತಿ ಮೊತ್ತ ಹಾಕಿ. ಇದು ಖರ್ಚಲ್ಲ.</p>'+ex('₹5,000 ಕೊಟ್ಟಿರಿ, ₹2,000 ವಾಪಸ್ → ಬಾಕಿ ₹3,000.')+
+    h4('❓ ಲೆಕ್ಕ ಸಿಗದ ಹಣ')+'<p>ನಿಜವಾದ ಮೊತ್ತ ಹಾಕಿ <b>ಹೋಲಿಸಿ</b>. ಕಡಿಮೆ ಇದ್ದರೆ ಕೇಳಿ, ಲೆಕ್ಕ ಸಿಗದ ಖರ್ಚಾಗಿ ದಾಖಲಿಸುತ್ತದೆ. ಹೆಚ್ಚು ಇದ್ದರೆ ಬಿಟ್ಟುಹೋದ ಆದಾಯ ನೋಡಿ.</p>');
+
+  h+=sec('salsip','9. ಸಂಬಳ app ಮತ್ತು SIP Tracker',
+    h4('💼 ಸಂಬಳ app (ಮುಖ್ಯ, ಎಂಟ್ರಿ, ಹೇಳಿಕೆ, ರಜೆ, ತೆರಿಗೆ, ನಿವೃತ್ತಿ)')+ul(['ತಿಂಗಳ ಸಂಬಳ ಅಲ್ಲೇ ಹಾಕಿ. Bank ಗೆ ಬಂದ ಮೊತ್ತ ಬಜೆಟ್‌ಗೆ ಬರುತ್ತದೆ.','ಸಾಮಾನ್ಯವಾಗಿ ಹಿಂದಿನ ತಿಂಗಳ ಸಂಬಳ ಈ ತಿಂಗಳ 1ಕ್ಕೆ (ಜೋಡಣೆ ಸೆಟ್ಟಿಂಗ್‌ನಲ್ಲಿ ಬದಲಿಸಬಹುದು).','Gross = ಒಟ್ಟು ಸಂಬಳ; ಕಡಿತ = NPS, KGID ಮುಂತಾದವು; Net = Gross − ಕಡಿತ.'])+ex('Gross ₹60,000 − ಕಡಿತ ₹10,000 = Net ₹50,000.')+
+    h4('📈 SIP Tracker (Portfolio, Daily NAV, Monthly SIP, Analysis, More)')+ul(['Monthly SIP: ಕಟ್ಟಿದ ಮೊತ್ತ. ಬಜೆಟ್‌ನಲ್ಲಿ ಉಳಿತಾಯವಾಗಿ ಬರುತ್ತದೆ.','NAV = ಒಂದು unit ನ ಬೆಲೆ. Units = ಮೊತ್ತ ÷ NAV. ಮೌಲ್ಯ = units × ಇಂದಿನ NAV.','XIRR = ಬೇರೆ ಬೇರೆ ದಿನ ಹಾಕಿದ ಹಣದ ವಾರ್ಷಿಕ ಪ್ರತಿಫಲ %.'])+ex('₹1,000 ÷ NAV ₹20 = 50 units. NAV ₹22 ಆದರೆ ಮೌಲ್ಯ ₹1,100, ಲಾಭ ₹100.'));
+
+  h+=sec('fa','10. Final Account – ಲೆಕ್ಕಪತ್ರಗಳು (ಮನೆ ಸ್ಟಾಕ್)',
+    '<p><b>Debit / Credit:</b> ಪ್ರತಿ entry ಗೆ ಎರಡು ಬದಿ; ಎರಡರ ಮೊತ್ತ ಒಂದೇ. Cash ನಲ್ಲಿ ಔಷಧ ₹100: Medicine Debit 100, Cash Credit 100.</p>'+
+    tb([['ಪಟ್ಟಿ','ಏನು ತಿಳಿಸುತ್ತದೆ'],['Expense Helper','ಯಾವ ಖರ್ಚನ್ನು ಯಾವ ಖಾತೆಗೆ ಹಾಕಬೇಕು.'],['Common Accounts','ಸಿದ್ಧ ಖಾತೆಗಳನ್ನು ಸೇರಿಸಲು.'],['Day Book / Journal','ದಿನಾಂಕವಾರು ಎಲ್ಲ entries.'],['Ledger','ಒಂದು ಖಾತೆಯ ಎಲ್ಲ entries ಮತ್ತು ಬಾಕಿ.'],['Trial Balance','Debit ಒಟ್ಟು = Credit ಒಟ್ಟು ಆಗಿದೆಯೇ.'],['Trading Account','ಖರೀದಿ, stock, ಮಾರಾಟದ ಲೆಕ್ಕ.'],['Profit & Loss','ಆದಾಯ − ಖರ್ಚು = ಉಳಿಕೆ ಅಥವಾ ಕೊರತೆ.'],['Balance Sheet','ಆಸ್ತಿ (Cash, Bank, RD) ಮತ್ತು ಹೊಣೆ (ಸಾಲ) + ಬಂಡವಾಳ.'],['Cash Flow','ನಗದು / Bank ಹಣ ಎಲ್ಲಿಂದ ಬಂತು, ಎಲ್ಲಿಗೆ ಹೋಯಿತು.'],['Receipts & Payment','ಬಂದದ್ದು, ಕೊಟ್ಟದ್ದು, ಬಾಕಿ.'],['Year Close','ವರ್ಷ ಮುಚ್ಚಿ ಬಾಕಿ ಮುಂದಕ್ಕೆ.'],['Budget & Control','ಮಿತಿ ಮತ್ತು ನಿಜ ಖರ್ಚು.'],['Bills Received / Payment','ಬರಬೇಕಾದ, ಕೊಡಬೇಕಾದ ಬಿಲ್.'],['Cost Centers','ವೆಚ್ಚವನ್ನು ಕೇಂದ್ರವಾರು ವಿಂಗಡಿಸಲು.'],['Stock Ageing / Reorder','ಹಳೆಯ stock, ಮರುಖರೀದಿ ಮಟ್ಟ.'],['Bill of Materials','ಒಂದು ವಸ್ತು ಮಾಡಲು ಬೇಕಾದ ಸಾಮಗ್ರಿ.'],['Purchase Link Check','ಖರೀದಿ ಮತ್ತು ಲೆಕ್ಕದ entry ಹೊಂದಿದೆಯೇ.']])+
+    ex('ಆಸ್ತಿ ₹50,000 = ಸಾಲ ₹10,000 + ಬಂಡವಾಳ ₹40,000.'));
+
+  h+=sec('chart','11. Charts ಮತ್ತು scale ಓದುವುದು',
+    '<p><b>Scale:</b> ಎಡಬದಿಯ ಸಂಖ್ಯೆಗಳು ಮೊತ್ತ (20k = ₹20,000; 1L = ₹1 ಲಕ್ಷ). ಕೆಳಗಿನದು ತಿಂಗಳು / ದಿನ / ವಿಭಾಗ. ಮೊದಲು scale ನೋಡಿ, ನಂತರ ಎತ್ತರ ಹೋಲಿಸಿ.</p>'+
+    h4('Bar chart – ಹೋಲಿಕೆ')+bars+'<p>ಹಸಿರು = ಆದಾಯ ₹40k, ಕಿತ್ತಳೆ = ಖರ್ಚು. ಫೆಬ್ರವರಿಯಲ್ಲಿ ಖರ್ಚು ಕಡಿಮೆ.</p>'+
+    h4('Donut – ಪಾಲು')+donut+'<p>ಇಡೀ ವೃತ್ತ = 100% (ಇಲ್ಲಿ ₹10,000).</p>'+
+    h4('Line chart – ಏರಿಳಿತ (trend)')+line+'<p>ಗೆರೆ ಮೇಲೇರಿದರೆ ಮೊತ್ತ ಹೆಚ್ಚುತ್ತಿದೆ.</p>'+
+    h4('ಇತರೆ')+ul(['<b>Histogram:</b> ಯಾವ ಗಾತ್ರದ ಖರ್ಚು ಎಷ್ಟು ಸಲ (ಉದಾ: ₹0–100 → 12 ಸಲ).','<b>Bell curve (Normal):</b> ಹೆಚ್ಚಿನ ಮೌಲ್ಯಗಳು ಸರಾಸರಿಯ ಹತ್ತಿರ.','<b>Scatter + ಗೆರೆ:</b> ಚುಕ್ಕೆ = ನಿಜ ಮೊತ್ತ, ಗೆರೆ = ಅಂದಾಜು.']));
+
+  h+=sec('ana','12. ವಿಶ್ಲೇಷಣೆ (◔)',
+    '<p>ಮೂರು ಭಾಗ: <b>ತಿಂಗಳ ವರದಿ, ಹಣಕಾಸು, ಅಂಕಿಅಂಶ</b>. ಇದು ಲೆಕ್ಕದ ವಿಶ್ಲೇಷಣೆ, ಹೂಡಿಕೆ ಸಲಹೆ ಅಲ್ಲ.</p>'+
+    h4('ತಿಂಗಳ ವರದಿ')+ul(['ಖರ್ಚು ಎಲ್ಲಿಗೆ ಹೋಯಿತು, ಯೋಜನೆ ಮೀರಿದ್ದು, ಅನಗತ್ಯ, 6 ತಿಂಗಳ ಆದಾಯ–ಖರ್ಚು.','Excel (CSV), PDF ತೆಗೆಯಬಹುದು.'])+
+    h4('ಹಣಕಾಸು')+tb([['ಪದ','ಅರ್ಥ ಮತ್ತು ಉದಾಹರಣೆ'],['ನಿವ್ವಳ ಸಂಪತ್ತು','ಆಸ್ತಿ − ಸಾಲ. ₹5L − ₹2L = ₹3L.'],['ಉಳಿತಾಯ ದರ','ಉಳಿತಾಯ ÷ ಆದಾಯ. 10k ÷ 50k = 20%.'],['ತುರ್ತು ನಿಧಿ (ತಿಂಗಳು)','ಕೈಯಲ್ಲಿನ ಹಣ ÷ ತಿಂಗಳ ಖರ್ಚು. 60k ÷ 20k = 3.'],['EMI / ಆದಾಯ','10k ÷ 50k = 20%.'],['Leverage','ಆದಾಯ ÷ ಉಳಿಕೆ. 50k ÷ 10k = 5.'],['WACC','ಸಾಲ ಮತ್ತು ಸ್ವಂತ ಹಣದ ಸರಾಸರಿ ವೆಚ್ಚ. ಅರ್ಧ 10% + ಅರ್ಧ 8% = 9%.'],['NPV','ಮುಂದೆ ಬರುವ ಹಣದ ಇಂದಿನ ಬೆಲೆ − ಹೂಡಿಕೆ. 10% ದರದಲ್ಲಿ 1 ವರ್ಷದ ₹110 = ಇಂದಿನ ₹100.'],['Working capital','ಕೈ + Bank − ಹತ್ತಿರದ ಬಾಧ್ಯತೆ. 40k − 25k = 15k.']])+
+    h4('ಅಂಕಿಅಂಶ (ಖರ್ಚು 100, 200, 200, 500 ಎಂದುಕೊಳ್ಳಿ)')+tb([['ಪದ','ಅರ್ಥ'],['Mean','ಸರಾಸರಿ = 1000 ÷ 4 = 250.'],['Median','ನಡುವಿನ ಮೌಲ್ಯ = 200.'],['Mode','ಹೆಚ್ಚು ಸಲ ಬಂದದ್ದು = 200.'],['Standard deviation','ಸರಾಸರಿಯಿಂದ ಎಷ್ಟು ಚದುರಿದೆ (ಇಲ್ಲಿ ಸುಮಾರು 173).'],['z-score','(500 − 250) ÷ 173 ≈ 1.4.'],['Skewness','ಕೆಲವು ದೊಡ್ಡ ಖರ್ಚು ಇದ್ದರೆ ಬಲಕ್ಕೆ ವಾಲುತ್ತದೆ.'],['ಸಂಭವನೀಯತೆ','10 ದಿನದಲ್ಲಿ 7 ದಿನ ಖರ್ಚು = 70%.'],['Poisson / Binomial / Exponential','ಎಷ್ಟು entries / 10 ರಲ್ಲಿ ಎಷ್ಟು / ಮೊತ್ತ ದೊಡ್ಡದಾಗುವ ಸಂಭವದ ಮಾದರಿ.'],['95% confidence interval','ನಿಜ ಸರಾಸರಿ ಇರಬಹುದಾದ ವ್ಯಾಪ್ತಿ.'],['t-test, Chi-square','ವ್ಯತ್ಯಾಸ / ಸಂಬಂಧ ಕಾಕತಾಳೀಯವೇ ಎಂದು ಪರೀಕ್ಷೆ. p < 0.05 ಆದರೆ ಕಾಕತಾಳೀಯ ಅಲ್ಲದಿರಬಹುದು.'],['Correlation (r)','+1 ಜೊತೆಗೆ ಏರುತ್ತವೆ, −1 ವಿರುದ್ಧ, 0 ಸಂಬಂಧವಿಲ್ಲ.'],['Regression / Trend','ಮುಂದಿನ ತಿಂಗಳ ಅಂದಾಜು ಗೆರೆ.'],['Moving average','ಕೊನೆಯ 3 ತಿಂಗಳ ಸರಾಸರಿ.'],['ಸೂಚ್ಯಂಕ','ಮೂಲ ತಿಂಗಳು = 100; 110 ಎಂದರೆ 10% ಹೆಚ್ಚು.']]));
+
+  h+=sec('set','13. ⚙ ಸೆಟ್ಟಿಂಗ್ ಮತ್ತು Backup',
+    ul(['<b>ವಿಭಾಗಗಳು:</b> head ಹೆಸರು, ತಿಂಗಳ ಮೊತ್ತ, ಪಾವತಿ ತಾರೀಕು, ಅನಗತ್ಯ ಗುರುತು.','<b>ಖಾತೆಗಳು:</b> Bank / card ಸೇರಿಸಲು.','<b>🔄 Backup:</b> ನಾಲ್ಕೂ app ಒಂದೇ file. "ಈಗಲೇ backup", ಮತ್ತು ದಿನಕ್ಕೊಮ್ಮೆ ರಾತ್ರಿ 10ರದ್ದು (app ಮುಚ್ಚಿದ್ದರೆ ಮುಂದೆ ತೆರೆದಾಗ). ಕೊನೆಯ 7 ಉಳಿಯುತ್ತವೆ.','<b>☁ Google Drive:</b> Drive ಆರಿಸಿ "Mane Budget Backup" folder ನಲ್ಲಿ ಉಳಿಸಿ. Phone ಒಳಗಿನ copy phone ಹೋದರೆ ಹೋಗುತ್ತದೆ, ಆದ್ದರಿಂದ Drive ಮುಖ್ಯ.','<b>Restore:</b> ಹಳೆಯ backup ವಾಪಸ್ ತರಲು. ಮೊದಲು ತೋರಿಸುವ ವಿವರ ನೋಡಿ.','<b>ಮಾದರಿ ಡೇಟಾ:</b> ನಿಜ data ಗೆ ತೊಂದರೆ ಇಲ್ಲದೆ ನೋಡಲು.']));
+
+  h+=sec('faq','14. ಆಗಾಗ ಬರುವ ಪ್ರಶ್ನೆಗಳು',
+    tb([['ಪ್ರಶ್ನೆ','ಉತ್ತರ'],['Cash ಋಣ (−) ಯಾಕೆ?','Cash ನಲ್ಲಿ ಖರ್ಚು ಹಾಕಿದ್ದೀರಿ, ಆದರೆ Cash ಗೆ ಹಣ ಬಂದ ದಾಖಲೆ ಇಲ್ಲ. ⚖ ಹೊಂದಿಸಿ.'],['ಹೊಸ entry ಬಜೆಟ್‌ನಲ್ಲಿ ಇಲ್ಲ','← ಮನೆ ಬಜೆಟ್ ಒತ್ತಿ ವಾಪಸ್ ಬನ್ನಿ. ಮುಂದಿನ ದಿನಾಂಕದ entry ಆ ದಿನವೇ ಬರುತ್ತದೆ.'],['ಎರಡು ಸಲ ಕಾಣುತ್ತಿದೆ','ಖರೀದಿ ಮತ್ತು Expense ಎರಡರಲ್ಲೂ ಹಾಕಿದ್ದೀರಾ ನೋಡಿ.'],['ತಿಂಗಳು ಮುಚ್ಚಬೇಕೇ?','ಬೇಡ. ಉಳಿಕೆ ತಾನಾಗಿ ಮುಂದಕ್ಕೆ ಹೋಗುತ್ತದೆ.']]));
+  return h;
 }
 
 /* ---------- home ---------- */
@@ -1344,7 +1433,7 @@ function viewPlan(){
   const m=UI.m,st=monthStats(m),exp=autoPlan(m).alloc,saved=(S.plans[m]&&S.plans[m].alloc)||{},carry=+st.p.carry||0;
   const line=(a,b)=>row(a,b);
   let h='<h2>'+esc(monName(m))+'</h2><p class="muted small" style="margin-top:0">'+TX('ಎಲ್ಲವೂ ತಾನಾಗಿ ಬರುತ್ತದೆ. ಇಲ್ಲಿ ಏನೂ type ಮಾಡಬೇಕಿಲ್ಲ.','Everything fills by itself. Nothing to type here.')+'</p>';
-  h+='<div class="card">'+line(TX('ಸಂಬಳ / ಆದಾಯ','Salary / income'),inr(st.inc||st.p.income||0))+(carry?line(TX('ಹಿಂದಿನ ಉಳಿಕೆ','Previous balance'),inr(carry))+'<button class="btn sm ghost" data-act="carryZero">'+TX('ಹಿಂದಿನ ಉಳಿಕೆ ತೆಗೆಯಿರಿ','Remove previous balance')+'</button>':'')+line(TX('ಖರ್ಚು','Spent'),inr(st.exp))+line('<b>'+TX('ಉಳಿದದ್ದು','Left')+'</b>',inr(st.left))+'</div>';
+  h+='<div class="card">'+line(TX('ಸಂಬಳ / ಆದಾಯ','Salary / income'),inr(st.inc||st.p.income||0))+(carry?line(TX('ಹಿಂದಿನ ಉಳಿಕೆ','Previous balance'),inr(carry)):'')+line(TX('ಖರ್ಚು','Spent'),inr(st.exp))+line('<b>'+TX('ಉಳಿದದ್ದು','Left')+'</b>',inr(st.left))+'</div>';
   GROUPS.filter(g=>g.id!=='inc').forEach(g=>{
     const rows=S.cats.filter(c=>c.group===g.id).map(c=>({c,spent:st.byCat[c.id]||0,due:+saved[c.id]||exp[c.id]||0})).filter(x=>x.spent>0||(!x.c.hidden));
     if(!rows.length)return;
@@ -1414,7 +1503,7 @@ function txListHTML(){
   let list=st.tx.slice().reverse().filter(t=>{const f=st.flags[t.id]||{};
     switch(UI.filter){case'exp':return t.t==='exp';case'inc':return t.t==='inc';case'tr':return t.t==='tr';case'want':return t.t==='exp'&&t.w;case'unpl':return!!f.unplanned;case'over':return!!f.over;}return true;});
   if(q)list=list.filter(t=>(catName(t.c)+' '+(t.n||'')+' '+t.a+' '+accName(t.ac)).toLowerCase().indexOf(q)>=0);
-  if(!list.length)return'<p class="empty">'+(st.tx.length?(EN?"No entries for this filter.":'ಈ ಆಯ್ಕೆಗೆ entries ಇಲ್ಲ.'):(EN?"No entries this month yet. Tap + below.":'ಈ ತಿಂಗಳು ಇನ್ನೂ entries ಇಲ್ಲ. ಕೆಳಗಿನ + ಒತ್ತಿ.'))+'</p>';
+  if(!list.length)return'<p class="empty">'+(st.tx.length?(EN?"No entries for this filter.":'ಈ ಆಯ್ಕೆಗೆ entries ಇಲ್ಲ.'):(EN?"No entries this month yet.":'ಈ ತಿಂಗಳು ಇನ್ನೂ entries ಇಲ್ಲ.'))+'</p>';
   let h='',lastD='';
   list.forEach(t=>{
     if(t.d!==lastD){const dt=sum(st.tx.filter(x=>x.d===t.d&&x.t==='exp').map(x=>x.a));h+='<div class="dh"><span>'+fmtDate(t.d)+'</span>'+(dt?(EN?"<span>Spending ":'<span>ಖರ್ಚು ')+inr(dt)+'</span>':'')+'</div>';lastD=t.d;}
@@ -1501,7 +1590,7 @@ function viewMore(){
     (EN?"<div class=\"row-btns\"><button class=\"btn\" data-act=\"backup\">Backup now</button>":'<div class="row-btns"><button class="btn" data-act="backup">Backup ಈಗ</button>')+(canShareFiles()?'<button class="btn soft" data-act="backupShare">Share (Drive / WhatsApp)</button>':'')+'<button class="btn ghost" data-act="restore">Restore</button></div>'+undoHTML()+'</div>';
   h+=(EN?"<div class=\"card\"><h3>Link apps</h3><p class=\"small muted\" style=\"margin-top:0\">Reads Home Stock, Salary app and SIP Tracker backups and checks the money matches.</p><button class=\"btn soft sm\" data-act=\"tab\" data-tab=\"link\">Open linking</button></div>":'<div class="card"><h3>ಆ್ಯಪ್ ಜೋಡಣೆ</h3><p class="small muted" style="margin-top:0">Home Stock, ಸಂಬಳ ಆ್ಯಪ್, SIP Tracker backup ಓದಿ ಹಣದ ಹೊಂದಿಕೆ ನೋಡುತ್ತದೆ.</p><button class="btn soft sm" data-act="tab" data-tab="link">ಜೋಡಣೆ ತೆರೆಯಿರಿ</button></div>');
   h+=(EN?"<div class=\"card\"><h3>Sample data</h3><p class=\"small muted\" style=\"margin-top:0\">To see how the app looks. Your data is untouched and the sample is not saved.</p><button class=\"btn sm ghost\" data-act=\"":'<div class="card"><h3>ಮಾದರಿ ಡೇಟಾ</h3><p class="small muted" style="margin-top:0">ಆ್ಯಪ್ ಹೇಗೆ ಕಾಣುತ್ತದೆ ಎಂದು ನೋಡಲು. ನಿಮ್ಮ ಡೇಟಾಗೆ ಏನೂ ಆಗುವುದಿಲ್ಲ, ಮಾದರಿ ಏನೂ ಉಳಿಯುವುದಿಲ್ಲ.</p><button class="btn sm ghost" data-act="')+(Demo.on?'demoOff':'demoOn')+'">'+(Demo.on?(EN?"Close sample":'ಮಾದರಿ ಮುಚ್ಚಿ'):(EN?"Show sample data":'ಮಾದರಿ ಡೇಟಾ ತೋರಿಸಿ'))+'</button></div>';
-  h+=(EN?"<div class=\"card\"><h3>Help</h3><details><summary>How to use</summary><ol class=\"small\"><li><b>Plan:</b> At the start of the month divide the salary into categories. \"Unassigned money\" must be zero.</li><li><b>+ Add:</b> Enter every spend at once. While typing it shows what remains in the category and whether it exceeds the plan.</li><li><b>Avoidable:</b> For spending you could have avoided, tap \"Avoidable\" . The monthly total shows in the report.</li><li><b>Due dates:</b> Give EMI, RD and bill categories a date to see days left on the home page.</li><li><b>Closing the month:</b> At the end of the report page. Choose whether the balance moves to next month or stays in savings.</li><li><b>Transfer:</b> Cash withdrawn from bank is not spending; enter it as \"Transfer\" .</li></ol></details>":'<div class="card"><h3>ಸಹಾಯ</h3><details><summary>ಹೇಗೆ ಬಳಸುವುದು</summary><ol class="small"><li><b>ಯೋಜನೆ:</b> ತಿಂಗಳ ಆರಂಭದಲ್ಲಿ ಸಂಬಳವನ್ನು ವಿಭಾಗಗಳಿಗೆ ಹಂಚಿ. "ಹಂಚದ ಹಣ" ಸೊನ್ನೆ ಆಗಬೇಕು.</li><li><b>+ ಸೇರಿಸಿ:</b> ಪ್ರತಿ ಖರ್ಚು ಆದ ತಕ್ಷಣ ಹಾಕಿ. ಮೊತ್ತ ಹಾಕುವಾಗಲೇ ಆ ವಿಭಾಗದಲ್ಲಿ ಎಷ್ಟು ಉಳಿಯುತ್ತದೆ, ಯೋಜನೆ ಮೀರುತ್ತದೆಯೇ ಎಂದು ತೋರಿಸುತ್ತದೆ.</li><li><b>ಅನಗತ್ಯ:</b> ತಪ್ಪಿಸಬಹುದಿದ್ದ ಖರ್ಚಿಗೆ "ಅನಗತ್ಯ" ಒತ್ತಿ. ವರದಿಯಲ್ಲಿ ತಿಂಗಳ ಒಟ್ಟು ಬರುತ್ತದೆ.</li><li><b>ಪಾವತಿ ತಾರೀಕು:</b> EMI, RD, ಬಿಲ್ ವಿಭಾಗಕ್ಕೆ ತಾರೀಕು ಹಾಕಿದರೆ ಮುಖಪುಟದಲ್ಲಿ ಬಾಕಿ ದಿನಗಳು ಕಾಣುತ್ತವೆ.</li><li><b>ತಿಂಗಳ ಮುಕ್ತಾಯ:</b> ವರದಿ ಪುಟದ ಕೊನೆಯಲ್ಲಿ. ಉಳಿದ ಹಣ ಮುಂದಿನ ತಿಂಗಳಿಗೆ ಹೋಗಬೇಕೋ ಉಳಿತಾಯದಲ್ಲೇ ಇರಬೇಕೋ ಆರಿಸಿ.</li><li><b>ವರ್ಗಾವಣೆ:</b> Bank ನಿಂದ Cash ತೆಗೆದದ್ದು ಖರ್ಚಲ್ಲ; ಅದನ್ನು "ವರ್ಗಾವಣೆ" ಆಗಿ ಹಾಕಿ.</li></ol></details>')+
+  h+=(EN?"<div class=\"card\"><h3>Help</h3><details><summary>How to use</summary><ol class=\"small\"><li><b>Plan:</b> At the start of the month divide the salary into categories. \"Unassigned money\" must be zero.</li><li><b>+ Add:</b> Enter every spend at once. While typing it shows what remains in the category and whether it exceeds the plan.</li><li><b>Avoidable:</b> For spending you could have avoided, tap \"Avoidable\" . The monthly total shows in the report.</li><li><b>Due dates:</b> Give EMI, RD and bill categories a date to see days left on the home page.</li><li><b>Closing the month:</b> At the end of the report page. Choose whether the balance moves to next month or stays in savings.</li><li><b>Transfer:</b> Cash withdrawn from bank is not spending; enter it as \"Transfer\" .</li></ol></details>":'<div class="card"><h3>ಸಹಾಯ</h3><button class="btn sm" data-act="tab" data-tab="help">Help ತೆರೆಯಿರಿ</button>')+
     (EN?"<details><summary>Backup file details (for a future dashboard)</summary><p class=\"small\">One JSON file. Name: \"":'<details><summary>Backup file ವಿವರ (ಮುಂದಿನ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್‌ಗೆ)</summary><p class="small">ಒಂದು JSON file. ಹೆಸರು: "')+BK_PREFIX+(EN?" date time.json\". With a password the content is locked with AES-GCM.</p><pre>":' ದಿನಾಂಕ ಸಮಯ.json". Password ಹಾಕಿದರೆ ಒಳಗಿನ ಭಾಗ AES-GCM ನಲ್ಲಿ lock ಆಗಿರುತ್ತದೆ.</p><pre>')+esc(FORMAT_DOC)+'</pre></details>'+
     (EN?"<p class=\"small muted\">Version ":'<p class="small muted">ಆವೃತ್ತಿ ')+APP_VER+(EN?" (first test version) · Data: ":' (ಮೊದಲ ಪರೀಕ್ಷಾ ಆವೃತ್ತಿ) · ಡೇಟಾ: ')+(Demo.on?(EN?"Sample":'ಮಾದರಿ'):Store.mode==='cloud'?(EN?"In your Claude account, only for you":'ನಿಮ್ಮ Claude ಖಾತೆಯಲ್ಲಿ, ನಿಮಗೆ ಮಾತ್ರ'):(EN?"Only on this phone":'ಈ ಫೋನ್‌ನಲ್ಲಿ ಮಾತ್ರ'))+'</p></div>';
   return h;

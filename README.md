@@ -68,3 +68,4 @@ Restore: ⚙ → Restore → file ಆರಿಸಿ → Drive → Home Budget → 
 - 2.8: entries moved to another Home Stock account move here too.
 - 2.9: all Home Stock investment accounts show under savings, with their own head-wise list.
 - 2.10: RD - Roopa is its own savings head.
+- 2.11: Help tab in the bottom bar, menu by menu with examples; Adjust is on the home card.
