@@ -253,7 +253,7 @@ function langBoot(){
 }
 langBoot();
 /* ================= basics ================= */
-const APP='mane-budget',FORMAT=1,APP_VER='1.5',BK_PREFIX='Mane Budget Backup',LS_KEY='mb.v1';
+const APP='mane-budget',FORMAT=1,APP_VER='1.6',BK_PREFIX='Mane Budget Backup',LS_KEY='mb.v1';
 const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>Array.from((r||document).querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r2=x=>Math.round((+x||0)*100)/100;
@@ -608,8 +608,23 @@ const txSort=(a,b)=>a.d<b.d?-1:a.d>b.d?1:(String(a.at||'')<String(b.at||'')?-1:1
 function planOf(m){
   const p=S.plans[m];
   if(p)return p;
-  const alloc={};S.cats.forEach(c=>{if(!c.hidden&&isSpendCat(c)&&c.amt>0)alloc[c.id]=c.amt;});
-  return{income:S.settings.salary||0,carry:0,alloc:alloc,virtual:true};
+  return autoPlan(m);
+}
+/* a month without a saved plan fills itself: salary received, the last saved plan, then what the linked apps and loan list already know.
+   Nothing is invented: a box with no source stays empty. */
+function autoPlan(m){
+  const alloc={},L=S.link||emptyLink();
+  const last=Object.keys(S.plans).filter(k=>k<m).sort().pop(),prev=last?S.plans[last]:null;
+  S.cats.forEach(c=>{if(c.hidden||!isSpendCat(c))return;const v=prev?+(prev.alloc||{})[c.id]||0:+c.amt||0;if(v>0)alloc[c.id]=v;});
+  const fill=(cat,v)=>{if(v>0&&!alloc[cat]&&catById(cat)&&!catById(cat).hidden)alloc[cat]=r2(v);};
+  if(L.sip){const k=Object.keys(L.sip.months).filter(k=>k<=m&&L.sip.months[k].a>0).sort().pop();if(k)fill(L.map.sip,L.sip.months[k].a);}
+  fill('c_loan',sum(((L.ana&&L.ana.loans)||[]).map(l=>+l.emi||0)));
+  if(L.hs){/* average of the last full months since the start month (earlier entries were practice) */
+    const ks=Object.keys(L.hs.months).filter(k=>k<m&&k<curMon()&&k>=S.settings.startMonth).sort().slice(-3);
+    if(ks.length)[['hsDaily','d'],['hsMonthly','m'],['hsFuel','f']].forEach(z=>fill(L.map[z[0]],Math.round(sum(ks.map(k=>L.hs.months[k][z[1]]||0))/ks.length)));}
+  let income=sum(S.txns.filter(t=>t.t==='inc'&&t.c===L.map.sal&&monOf(t.d)===m).map(t=>t.a));
+  if(!income&&L.sal){const x=L.sal.months[addMon(m,-L.salShift)];if(x)income=x.bank>0?x.bank:x.net;}
+  return{income:r2(income||(prev&&prev.income)||S.settings.salary||0),carry:0,alloc:alloc,virtual:true};
 }
 /* everything one month needs; ex = a txn id to leave out (while it is being edited) */
 function monthStats(m,ex){
@@ -1220,7 +1235,7 @@ function viewPlan(){
   const prev=monthStats(addMon(m,-1)),st=monthStats(m);
   const v=x=>x>0?String(x):'';
   let h='<h2>'+esc(monName(m))+(EN?" Plan</h2><p class=\"muted small\" style=\"margin-top:0\">Give every rupee a job before the salary arrives. \"Unassigned money\" should reach zero.</p>":' ಯೋಜನೆ</h2><p class="muted small" style="margin-top:0">ಸಂಬಳ ಬರುವ ಮುನ್ನವೇ ಪ್ರತಿ ರೂಪಾಯಿಗೂ ಕೆಲಸ ಕೊಡಿ. "ಹಂಚದ ಹಣ" ಸೊನ್ನೆ ಆಗುವವರೆಗೆ ಹಂಚಿ.</p>');
-  if(p.virtual&&!dr)h+=(EN?"<div class=\"notice\">This month's plan is not saved yet. The amounts below come from category defaults.</div>":'<div class="notice">ಈ ತಿಂಗಳ ಯೋಜನೆ ಇನ್ನೂ ಉಳಿಸಿಲ್ಲ. ಕೆಳಗಿನ ಮೊತ್ತಗಳು ವಿಭಾಗಗಳ ಡೀಫಾಲ್ಟ್‌ನಿಂದ ಬಂದಿವೆ.</div>');
+  if(p.virtual&&!dr)h+=(EN?"<div class=\"notice\">This month's plan is filled automatically from your salary, your other apps and your last plan. Fill any empty box once; it repeats every month.</div>":'<div class="notice">ಸಂಬಳ, ಉಳಿದ app ಗಳು ಮತ್ತು ಹಿಂದಿನ ಯೋಜನೆಯಿಂದ ತಾನಾಗಿ ತುಂಬಿದೆ. ಖಾಲಿ box ಅನ್ನು ಒಮ್ಮೆ ತುಂಬಿ ಉಳಿಸಿ; ಮುಂದಿನ ತಿಂಗಳು ತಾನೇ ಬರುತ್ತದೆ.</div>');
   if(p.closed)h+=(EN?"<div class=\"notice\">✓ This month is closed (monthly report).</div>":'<div class="notice">✓ ಈ ತಿಂಗಳು ಮುಚ್ಚಲಾಗಿದೆ (ತಿಂಗಳ ವರದಿ).</div>');
   h+=(EN?"<div class=\"card\"><div class=\"pgrid\"><div class=\"prow\"><label for=\"pInc\">Salary / income<small>Take-home Net":'<div class="card"><div class="pgrid"><div class="prow"><label for="pInc">ಸಂಬಳ / ಆದಾಯ<small>ಕೈಗೆ ಬರುವ Net')+(st.inc>0?(EN?" · received ":' · ಬಂದದ್ದು ')+inr(st.inc):'')+'</small></label><input id="pInc" data-pf="income" inputmode="decimal" value="'+esc(v(src.income))+'" placeholder="0" autocomplete="off"></div>'+
     (EN?"<div class=\"prow\"><label for=\"pCar\">Previous balance (+) / shortfall (−)<small>Filled when a month is closed</small></label><input id=\"pCar\" data-pf=\"carry\" inputmode=\"decimal\" value=\"":'<div class="prow"><label for="pCar">ಹಿಂದಿನ ಉಳಿಕೆ (+) / ಕೊರತೆ (−)<small>ತಿಂಗಳು ಮುಚ್ಚುವಾಗ ತುಂಬುತ್ತದೆ</small></label><input id="pCar" data-pf="carry" inputmode="decimal" value="')+esc(src.carry?String(src.carry):'')+'" placeholder="0" autocomplete="off"></div></div></div>';
