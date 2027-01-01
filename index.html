@@ -254,7 +254,7 @@ function langBoot(){
 }
 langBoot();
 /* ================= basics ================= */
-const APP='mane-budget',FORMAT=1,APP_VER='2.1',BK_PREFIX='Mane Budget Backup',LS_KEY='mb.v1';
+const APP='mane-budget',FORMAT=1,APP_VER='2.2',BK_PREFIX='Mane Budget Backup',LS_KEY='mb.v1';
 const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>Array.from((r||document).querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r2=x=>Math.round((+x||0)*100)/100;
@@ -528,7 +528,7 @@ function pullHTML(){
     '<p class="small">'+TX('ಕೊನೆಯ backup: ','Last backup: ')+'<b>'+(l?esc(bkWhen(l)):'—')+'</b></p>'+
     ['hs','sal','sip'].map(k=>{const x=L[k];return'<div class="mrow"><span>'+esc(LINK_APPS[k])+'<small>'+(x?TX('ಕೊನೆಯ ದಾಖಲೆ ','last record ')+(x.last?fmtDate(x.last):'—'):TX('ಇನ್ನೂ ದಾಖಲೆ ಇಲ್ಲ','No records yet'))+'</small></span><button class="btn sm ghost" data-act="hubApp" data-x="'+k+'">'+TX('ತೆರೆಯಿರಿ','Open')+'</button></div>';}).join('')+
     (SNAPS.length?'<details><summary>'+TX('ಉಳಿಸಿದ backup ಗಳು','Saved backups')+' ('+SNAPS.length+')</summary>'+SNAPS.map(x=>'<div class="mrow"><span>'+esc(bkWhen(x.at))+'</span><button class="btn sm ghost" data-act="snapRestore" data-id="'+esc(x.id)+'">Restore</button></div>').join('')+'</details>':'')+
-    '<div class="row-btns"><button class="btn sm soft" data-act="snapSave">⬇ '+TX('ಒಂದೇ file ಆಗಿ Downloads ಗೆ ಉಳಿಸಿ','Save as one file to Downloads')+'</button></div>'+
+    '<div class="row-btns"><button class="btn" data-act="snapDrive">☁ '+TX('Google Drive ಗೆ ಕಳುಹಿಸಿ','Send to Google Drive')+'</button><button class="btn sm soft" data-act="snapSave">⬇ '+TX('ಒಂದೇ file ಆಗಿ Downloads ಗೆ ಉಳಿಸಿ','Save as one file to Downloads')+'</button></div>'+
     '<p class="small muted">'+TX('⚠ ಮೇಲಿನ ಪ್ರತಿಗಳು ಇದೇ ಫೋನ್‌ನಲ್ಲಿರುತ್ತವೆ. ಫೋನ್ ಕಳೆದರೆ ಅಥವಾ Chrome data ಅಳಿಸಿದರೆ ಹೋಗುತ್ತವೆ; ಆಗಾಗ file ಉಳಿಸಿ ಬೇರೆ ಕಡೆ ಇಡಿ.','⚠ These copies stay on this phone only. Save a file now and then and keep it elsewhere.')+'</p>'+
     '<details><summary>'+TX('ಬೇರೆ ಫೋನ್‌ನ backup file ಸೇರಿಸಲು','Add backup files from another phone')+'</summary><input type="file" id="lkMain" class="lkFile" multiple accept=".json,.txt,application/json,text/plain"></details></div>';
 }
@@ -1759,7 +1759,7 @@ async function deliverBackup(mode){
   return saveFile(base,txt);
 }
 async function shareFile(base,txt){
-  try{await navigator.share({files:[new File([txt],base+'.json',{type:'application/json'})],title:base});markBackup();toast((EN?"✓ Backup sent":'✓ Backup ಕಳುಹಿಸಲಾಯಿತು'));}
+  try{await navigator.share({files:[new File([txt],base+'.txt',{type:'text/plain'})],title:base});markBackup();toast((EN?"✓ Backup sent":'✓ Backup ಕಳುಹಿಸಲಾಯಿತು'));}
   catch(e){if(e&&e.name==='AbortError')return toast((EN?"Share cancelled, backup not sent":'Share ರದ್ದಾಯಿತು, backup ಕಳುಹಿಸಿಲ್ಲ'));console.error(e);readySheet(base,txt,(EN?"Share did not open. Use the button below.":'Share ತೆರೆಯಲಿಲ್ಲ. ಕೆಳಗಿನ ಬಟನ್ ಬಳಸಿ.'));}
 }
 function anchorSave(filename,data,mime){
@@ -2119,6 +2119,7 @@ function adjustSheet(){
 const ACT={
   pullNow:()=>{pullBackup(true);},
   snapSave:()=>{deliverBackup('save');},
+  snapDrive:()=>{if(gcid())driveSave();else deliverBackup('share');},
   snapRestore:el=>{const x=SNAPS.find(y=>y.id===el.dataset.id);if(x)restoreFromText(x.txt,bkWhen(x.at));},
   carryZero:()=>{const m=UI.m,p=S.plans[m];if(!p||Demo.on)return;const old=p.carry;p.carry=0;render.force=true;render();persist(()=>Store.savePlan(m),TX('✓ ತೆಗೆಯಲಾಯಿತು','✓ Removed'),ok=>{if(!ok){p.carry=old;render.force=true;render();}});},
   adjust:()=>adjustSheet(),
