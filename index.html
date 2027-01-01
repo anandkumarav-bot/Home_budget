@@ -256,7 +256,7 @@ function langBoot(){
 }
 langBoot();
 /* ================= basics ================= */
-const APP='mane-budget',FORMAT=1,APP_VER='2.11',BK_PREFIX='Mane Budget Backup',LS_KEY='mb.v1';
+const APP='mane-budget',FORMAT=1,APP_VER='2.12',BK_PREFIX='Mane Budget Backup',LS_KEY='mb.v1';
 const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>Array.from((r||document).querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r2=x=>Math.round((+x||0)*100)/100;
@@ -319,7 +319,7 @@ function anyDate(s){s=String(s==null?'':s).trim();let m;
 const HSX_MED=/medic|hospital|doctor|clinic|pharma|\blab\b|\bscan\b|blood test|ಲ್ಯಾಬ್|ಆಸ್ಪತ್ರೆ|ಔಷಧ|ಡಾಕ್ಟರ್|ಸ್ಕ್ಯಾನ್/i;
 const HSX_CAT=[[/electricity/i,'c_elec'],[/mobile/i,'c_mobile'],[/lpg/i,'c_gas'],[/school|books/i,'c_edu'],[/festival|wedding|gift/i,'c_fest'],[/clothes|shoes/i,'c_shop']];
 function hsExpenses(data){
-  return hsPaid(data).concat(hsRent(data));
+  return hsPaid(data).concat(hsRent(data),hsDebt(data));
 }
 /* rent received into cash or bank comes in as other income */
 function hsRent(data){
@@ -328,10 +328,25 @@ function hsRent(data){
   return F.v.filter(v=>{const d=led[v&&v.dr],c=led[v&&v.cr];return d&&c&&d.c&&c.g==='IN'&&!/salary|ಸಂಬಳ|ವೇತನ/i.test(c.n)&&isDate(v.d)&&+v.a>0;})
     .map(v=>({id:String(v.id),d:v.d,a:r2(+v.a),c:'c_oinc',inc:true,cash:/cash/i.test(v.dr),post:/post/i.test(v.dr),n:String(v.cr).slice(0,80)}));
 }
+/* loans, card bills, money given and got back: money that really left or entered cash / bank */
+function hsDebt(data){
+  const F=data&&data.fa;if(!F||!Array.isArray(F.l)||!Array.isArray(F.v))return[];
+  const led={};F.l.forEach(l=>{if(l&&l.n)led[l.n]=l;});
+  const DEBT=['LN','CL','CR','DR'];
+  /* a supplier whose purchases are already counted as buys is not counted again when paid */
+  const supplier=new Set(F.v.filter(v=>v&&v.dr==='Purchases').map(v=>v.cr));
+  const out=[];
+  F.v.forEach(v=>{const d=led[v&&v.dr],c=led[v&&v.cr];if(!d||!c||!isDate(v.d)||!(+v.a>0))return;
+    const isOut=!!c.c&&!d.c&&DEBT.includes(d.g),isIn=!!d.c&&!c.c&&DEBT.includes(c.g);if(!isOut&&!isIn)return;
+    if(isOut&&supplier.has(v.dr))return;
+    const m=isOut?v.cr:v.dr;
+    out.push({id:String(v.id),d:v.d,a:r2(+v.a),debt:true,inc:isIn,c:isIn?'c_oinc':'c_loan',cash:/cash/i.test(m),post:/post/i.test(m),n:String(isOut?v.dr:v.cr).slice(0,80)});});
+  return out;
+}
 function hsPaid(data){
   const F=data&&data.fa;if(!F||!Array.isArray(F.l)||!Array.isArray(F.v))return[];
   const led={};F.l.forEach(l=>{if(l&&l.n)led[l.n]=l;});
-  return F.v.filter(v=>{const d=led[v&&v.dr],c=led[v&&v.cr];return d&&c&&c.c&&(d.g==='IE'||d.g==='DE'||d.g==='IV')&&!/^Interest/.test(d.n)&&isDate(v.d)&&+v.a>0;})
+  return F.v.filter(v=>{const d=led[v&&v.dr],c=led[v&&v.cr];return d&&c&&c.c&&(d.g==='IE'||d.g==='DE'||d.g==='IV')&&isDate(v.d)&&+v.a>0;})
     .map(v=>{/* medical words count in the account name or in the note */
       const sv=led[v.dr].g==='IV',rd=sv&&/\bRD\b/i.test(v.dr)&&!/roopa/i.test(v.dr)&&(/daivik|\bson\b/i.test(v.dr)?'c_rd1':/lekha|daughter/i.test(v.dr)?'c_rd2':'c_rd0');
       const m=rd?[0,rd]:sv?null:HSX_MED.test(v.dr+' '+(v.n||''))?[0,'c_med']:HSX_CAT.find(x=>x[0].test(v.dr));return{id:String(v.id),d:v.d,a:r2(+v.a),sv,c:m?m[1]:'c_misc',cash:/cash/i.test(v.cr),post:/post/i.test(v.cr),n:String(v.dr).slice(0,80)};});
@@ -427,7 +442,11 @@ function ensureHeads(list){
   let add=false;
   (list||[]).forEach(e=>{
     if(/^c_rd/.test(e.c))return;
-    const name=e.n.trim(),same=S.cats.find(c=>dn(c.name).trim().toLowerCase()===name.toLowerCase()&&(c.group==='inc')===!!e.inc);
+    const name=e.n.trim();
+    if(e.debt){const id='c_dt_'+headId((e.inc?'i:':'e:')+name).slice(3);
+      if(!catById(id)){const base=catById(e.c);S.cats.push({id,name,group:e.inc?'inc':(base?base.group:'other'),amt:0,due:null,want:false,hidden:false});add=true;}
+      e.c=id;return;}
+    const same=S.cats.find(c=>dn(c.name).trim().toLowerCase()===name.toLowerCase()&&(c.group==='inc')===!!e.inc);
     if(same){e.c=same.id;return;}
     const id=headId((e.inc?'i:':'e:')+name);
     if(!catById(id)){const base=catById(e.c);S.cats.push({id,name,group:e.inc?'inc':e.sv?'save':(base?base.group:'other'),amt:0,due:null,want:false,hidden:false});add=true;}
@@ -527,7 +546,7 @@ function autoSync(){
   if(opened)persist(()=>Store.saveSetup(),null);
   const res=applyBackups(got);
   /* a Home Stock head that no entry or plan uses any more is dropped */
-  const idle=c=>/^c_h[0-9a-z]{4,}$/.test(c.id)&&!+c.amt&&!S.txns.some(t=>t.c===c.id)&&!Object.values(S.plans).some(p=>+(p.alloc||{})[c.id]);
+  const idle=c=>/^c_(h|dt_)[0-9a-z]{4,}$/.test(c.id)&&!+c.amt&&!S.txns.some(t=>t.c===c.id)&&!Object.values(S.plans).some(p=>+(p.alloc||{})[c.id]);
   if(got.some(r=>r.k==='hs')&&S.cats.some(idle)){S.cats=S.cats.filter(c=>!idle(c));persist(()=>Store.saveSetup(),null);}
   if(!changed&&!res.put.length&&!res.del.length){render();return;}
   render();
@@ -992,8 +1011,8 @@ function viewHelp(){
 
   h+=sec('hs','6. ಮನೆ ಸ್ಟಾಕ್ – entry ಹಾಕುವುದು',
     '<p>ಖರೀದಿ entry ಗೆ <b>+</b>. ಲೆಕ್ಕದ entry ಗೆ <b>Final Account → Smart Entry · ಬೇಗ ಎಂಟ್ರಿ</b>.</p>'+
-    tb([['What happened','ಹೆಚ್ಚುವುದು (Debit)','ಕಡಿಮೆ / ಮೂಲ (Credit)','ಬಜೆಟ್‌ಗೆ?'],['Expense · ಖರ್ಚು','ಖರ್ಚಿನ head','Cash / Bank','ಬರುತ್ತದೆ'],['Investment · ಹೂಡಿಕೆ','RD / LIC','Cash / Bank','ಉಳಿತಾಯವಾಗಿ'],['Income · ಆದಾಯ','Cash / Bank','ಆದಾಯ head','ಬರುತ್ತದೆ (salary ಬಿಟ್ಟು)'],['Loan EMI','ಸಾಲ ಖಾತೆ','Cash / Bank','ಬರುವುದಿಲ್ಲ'],['ಸಾಲ ಪಡೆದದ್ದು','Cash / Bank','ಸಾಲ ಖಾತೆ','ಬರುವುದಿಲ್ಲ'],['ಸಾಲ ತೀರಿಸಿದ್ದು','ಸಾಲ ಖಾತೆ','Cash / Bank','ಬರುವುದಿಲ್ಲ'],['ಯಾರಿಗೋ ಕೊಟ್ಟದ್ದು','ಅವರ ಖಾತೆ','Cash / Bank','ಬರುವುದಿಲ್ಲ'],['ವಾಪಸ್ ಬಂದದ್ದು','Cash / Bank','ಅವರ ಖಾತೆ','ಬರುವುದಿಲ್ಲ']])+
-    '<p><b>"ಬರುವುದಿಲ್ಲ"</b> ಎಂದಿರುವ ಹಣ ಬಜೆಟ್‌ನ Bank / Cash ನಿಂದ ಕಡಿತವಾಗುವುದಿಲ್ಲ. EMI ಅಥವಾ ಕೊಟ್ಟ ಹಣ ಬಜೆಟ್‌ನಲ್ಲಿ ಕಾಣಬೇಕಿದ್ದರೆ ವಿಷಯ 7, 8 ನೋಡಿ.</p>'+
+    tb([['What happened','ಹೆಚ್ಚುವುದು (Debit)','ಕಡಿಮೆ / ಮೂಲ (Credit)','ಬಜೆಟ್‌ಗೆ?'],['Expense · ಖರ್ಚು','ಖರ್ಚಿನ head','Cash / Bank','ಬರುತ್ತದೆ'],['Investment · ಹೂಡಿಕೆ','RD / LIC','Cash / Bank','ಉಳಿತಾಯವಾಗಿ'],['Income · ಆದಾಯ','Cash / Bank','ಆದಾಯ head','ಬರುತ್ತದೆ (salary ಬಿಟ್ಟು)'],['Loan EMI','ಸಾಲ + ಬಡ್ಡಿ','Cash / Bank','ಬರುತ್ತದೆ'],['ಸಾಲ ಪಡೆದದ್ದು','Cash / Bank','ಸಾಲ ಖಾತೆ','ಬರುತ್ತದೆ'],['ಸಾಲ ತೀರಿಸಿದ್ದು','ಸಾಲ ಖಾತೆ','Cash / Bank','ಬರುತ್ತದೆ'],['ಯಾರಿಗೋ ಕೊಟ್ಟದ್ದು','ಅವರ ಖಾತೆ','Cash / Bank','ಬರುತ್ತದೆ'],['ವಾಪಸ್ ಬಂದದ್ದು','Cash / Bank','ಅವರ ಖಾತೆ','ಬರುತ್ತದೆ']])+
+    '<p>ಸಾಲ, EMI, ಕೊಟ್ಟ / ವಾಪಸ್ ಬಂದ ಹಣ ಮುಖಪುಟದ <b>"ಸಾಲ ಮತ್ತು ಕೊಟ್ಟ ಹಣ"</b> card ನಲ್ಲಿ ಕಾಣುತ್ತದೆ. ಇಲ್ಲಿ ಹಾಕಿದ್ದನ್ನು ಬಜೆಟ್‌ನ "ಕೊಟ್ಟ ಹಣ" ದಲ್ಲಿ ಮತ್ತೆ ಹಾಕಬೇಡಿ. Card ನಿಂದ ಮಾಡಿದ ಖರ್ಚು, ಬಿಲ್ ಕಟ್ಟಿದಾಗ ಬಜೆಟ್‌ಗೆ ಬರುತ್ತದೆ.</p>'+
     ex('Medicine ₹300 Cash ನಲ್ಲಿ: Expense → Spent on: Medicine → Paid from: Cash → 300 → Save entry. ಬಜೆಟ್‌ನಲ್ಲಿ Cash ₹300 ಕಡಿಮೆ, ಖರ್ಚು – head-wise ನಲ್ಲಿ Medicine ₹300.')+
     ex('Daivik RD ₹1,000: Investment → RD - Daivik → Bank. Bank ₹1,000 ಕಡಿಮೆ, ಉಳಿತಾಯದಲ್ಲಿ RD - Daivik ₹1,000.')+
     ex('ಬಾಡಿಗೆ ₹5,000 ಬಂತು: Income → Rent Received → Bank.')+
@@ -1102,12 +1121,16 @@ function headSums(list){
 function headCard(m,st){
   const rows=l=>headSums(l).map(x=>kv(esc(x[0]),inr(x[1]))).join('')||'<p class="small muted" style="margin:0">—</p>';
   const tx=S.txns.filter(t=>monOf(t.d)===m),c=+st.p.carry||0;
-  const isSave=t=>{const k=catById(t.c);return!!k&&k.group==='save';},saved=tx.filter(t=>t.t==='exp'&&isSave(t));
+  const isDebt=t=>String(t.c).indexOf('c_dt_')===0,isSave=t=>{const k=catById(t.c);return!!k&&k.group==='save';},
+    dOut=tx.filter(t=>t.t==='exp'&&isDebt(t)),dIn=tx.filter(t=>t.t==='inc'&&isDebt(t)),tot=l=>sum(l.map(t=>+t.a||0)),saved=tx.filter(t=>t.t==='exp'&&isSave(t));
   return'<div class="card"><h3>'+TX('ಆದಾಯ – head-wise','Income – head-wise')+'</h3>'+
-    (c?kv(TX('ಹಿಂದಿನ ಉಳಿಕೆ (carry forward)','Carried forward'),inr(c),c<0?'neg':'pos'):'')+rows(tx.filter(t=>t.t==='inc'))+
-    '<hr>'+kv('<b>'+TX('ಒಟ್ಟು','Total')+'</b>',inr(c+st.inc),'pos')+'</div>'+
-    '<div class="card"><h3>'+TX('ಖರ್ಚು – head-wise','Expenses – head-wise')+'</h3>'+rows(tx.filter(t=>t.t==='exp'&&!isSave(t)))+
-    '<hr>'+kv('<b>'+TX('ಒಟ್ಟು ಖರ್ಚು','Total spent')+'</b>',inr(st.exp-st.save))+'</div>'+
+    (c?kv(TX('ಹಿಂದಿನ ಉಳಿಕೆ (carry forward)','Carried forward'),inr(c),c<0?'neg':'pos'):'')+rows(tx.filter(t=>t.t==='inc'&&!isDebt(t)))+
+    '<hr>'+kv('<b>'+TX('ಒಟ್ಟು','Total')+'</b>',inr(c+st.inc-tot(dIn)),'pos')+'</div>'+
+    '<div class="card"><h3>'+TX('ಖರ್ಚು – head-wise','Expenses – head-wise')+'</h3>'+rows(tx.filter(t=>t.t==='exp'&&!isSave(t)&&!isDebt(t)))+
+    '<hr>'+kv('<b>'+TX('ಒಟ್ಟು ಖರ್ಚು','Total spent')+'</b>',inr(st.exp-st.save-tot(dOut)))+'</div>'+
+    (dOut.length||dIn.length?'<div class="card"><h3>'+TX('ಸಾಲ ಮತ್ತು ಕೊಟ್ಟ ಹಣ','Loans and money given')+'</h3>'+
+      (dOut.length?'<p class="small muted" style="margin:0">'+TX('ಹೋದ ಹಣ (EMI, ತೀರಿಸಿದ್ದು, ಕೊಟ್ಟದ್ದು)','Paid out (EMI, repaid, given)')+'</p>'+rows(dOut)+kv('<b>'+TX('ಒಟ್ಟು ಹೋದದ್ದು','Total out')+'</b>',inr(tot(dOut)),'neg'):'')+
+      (dIn.length?'<p class="small muted" style="margin:8px 0 0">'+TX('ಬಂದ ಹಣ (ಸಾಲ ಪಡೆದದ್ದು, ವಾಪಸ್ ಬಂದದ್ದು)','Came in (borrowed, got back)')+'</p>'+rows(dIn)+kv('<b>'+TX('ಒಟ್ಟು ಬಂದದ್ದು','Total in')+'</b>',inr(tot(dIn)),'pos'):'')+'</div>':'')+
     '<div class="card"><h3>'+TX('ಉಳಿತಾಯ – head-wise','Savings – head-wise')+'</h3>'+rows(saved)+
     '<hr>'+kv('<b>'+TX('ಒಟ್ಟು ಉಳಿತಾಯ','Total saved')+'</b>',inr(st.save),'pos')+kv('<b>'+TX('ಉಳಿಕೆ (ಮುಂದಿನ ತಿಂಗಳಿಗೆ)','Balance (to next month)')+'</b>',inr(c+st.inc-st.exp),c+st.inc-st.exp<0?'neg':'pos')+'</div>';
 }
