@@ -66,3 +66,4 @@ Restore: ⚙ → Restore → file ಆರಿಸಿ → Drive → Home Budget → 
 - 2.6: head-wise income and expenses; balance carries forward by itself; opening money can be tapped and edited.
 - 2.7: every Home Stock income and expense account is its own head in the budget.
 - 2.8: entries moved to another Home Stock account move here too.
+- 2.9: all Home Stock investment accounts show under savings, with their own head-wise list.
