@@ -256,7 +256,7 @@ function langBoot(){
 }
 langBoot();
 /* ================= basics ================= */
-const APP='mane-budget',FORMAT=1,APP_VER='2.14',BK_PREFIX='Mane Budget Backup',LS_KEY='mb.v1';
+const APP='mane-budget',FORMAT=1,APP_VER='2.15',BK_PREFIX='Mane Budget Backup',LS_KEY='mb.v1';
 const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>Array.from((r||document).querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r2=x=>Math.round((+x||0)*100)/100;
@@ -319,7 +319,14 @@ function anyDate(s){s=String(s==null?'':s).trim();let m;
 const HSX_MED=/medic|hospital|doctor|clinic|pharma|\blab\b|\bscan\b|blood test|ಲ್ಯಾಬ್|ಆಸ್ಪತ್ರೆ|ಔಷಧ|ಡಾಕ್ಟರ್|ಸ್ಕ್ಯಾನ್/i;
 const HSX_CAT=[[/electricity/i,'c_elec'],[/mobile/i,'c_mobile'],[/lpg/i,'c_gas'],[/school|books/i,'c_edu'],[/festival|wedding|gift/i,'c_fest'],[/clothes|shoes/i,'c_shop']];
 function hsExpenses(data){
-  return hsPaid(data).concat(hsRent(data),hsDebt(data));
+  return hsPaid(data).concat(hsRent(data),hsDebt(data),hsContra(data));
+}
+/* money moved between own cash and bank accounts (ATM withdrawal, deposit): not a spend, only a transfer */
+function hsContra(data){
+  const F=data&&data.fa;if(!F||!Array.isArray(F.l)||!Array.isArray(F.v))return[];
+  const led={};F.l.forEach(l=>{if(l&&l.n)led[l.n]=l;});
+  return F.v.filter(v=>{const d=led[v&&v.dr],c=led[v&&v.cr];return d&&c&&d.c&&c.c&&v.dr!==v.cr&&isDate(v.d)&&+v.a>0;})
+    .map(v=>({id:String(v.id),d:v.d,a:r2(+v.a),tr:true,c:'',cash:/cash/i.test(v.cr),post:/post/i.test(v.cr),toCash:/cash/i.test(v.dr),toPost:/post/i.test(v.dr),n:String(v.cr+' → '+v.dr).slice(0,80)}));
 }
 /* rent received into cash or bank comes in as other income */
 function hsRent(data){
@@ -428,7 +435,9 @@ function wantedFrom(r){
   const out=[],L=S.link;
   if(r.k==='hs')for(const d in r.days){const x=r.days[d];
     [['d','hsDaily','Home Stock · Daily buy'],['m','hsMonthly','Home Stock · Monthly buy'],['f','hsFuel',(EN?"Home Stock · Fuel":'Home Stock · ಇಂಧನ')]].forEach(z=>{if(x[z[0]]>0)out.push({id:'ln_hs_'+d+'_'+z[0],d,t:'exp',c:L.map[z[1]],a:r2(x[z[0]]),n:z[2]});});}
-  if(r.k==='hs')(r.exp||[]).forEach(e=>{const a=(e.post&&accById('a_post'))||S.accounts.find(x=>x.kind===(e.cash?'cash':'bank'));out.push({id:'ln_hs_x'+e.id,d:e.d,t:e.inc?'inc':'exp',c:catById(e.c)?e.c:'c_misc',a:e.a,n:'Home Stock · '+e.n,ac:a?a.id:''});});
+  if(r.k==='hs')(r.exp||[]).forEach(e=>{const acc=(post,cash)=>(post&&accById('a_post'))||S.accounts.find(x=>x.kind===(cash?'cash':'bank'));
+    if(e.tr){const f=acc(e.post,e.cash),t=acc(e.toPost,e.toCash);if(f&&t&&f.id!==t.id)out.push({id:'ln_hs_x'+e.id,d:e.d,t:'tr',c:'',a:e.a,n:'Home Stock · '+e.n,ac:f.id,to:t.id});return;}
+    const a=(e.post&&accById('a_post'))||S.accounts.find(x=>x.kind===(e.cash?'cash':'bank'));out.push({id:'ln_hs_x'+e.id,d:e.d,t:e.inc?'inc':'exp',c:catById(e.c)?e.c:'c_misc',a:e.a,n:'Home Stock · '+e.n,ac:a?a.id:''});});
   if(r.k==='sip')for(const d in r.days)out.push({id:'ln_sip_'+d,d,t:'exp',c:L.map.sip,a:r2(r.days[d]),n:'SIP Tracker'});
   if(r.k==='sal')for(const m in r.months){const x=r.months[m],a=x.bank>0?x.bank:x.net;
     if(a>0)out.push({id:'ln_sal_'+m,d:addMon(m,L.salShift)+'-01',t:'inc',c:L.map.sal,a:r2(a),n:(EN?"Salary app · ":'ಸಂಬಳ ಆ್ಯಪ್ · ')+monName(m)+(EN?" salary":' ಸಂಬಳ')});}
@@ -441,7 +450,7 @@ function headId(name){let h=0;for(const ch of name)h=(h*31+ch.codePointAt(0))>>>
 function ensureHeads(list){
   let add=false;
   (list||[]).forEach(e=>{
-    if(/^c_rd/.test(e.c))return;
+    if(e.tr||/^c_rd/.test(e.c))return;
     const name=e.n.trim();
     if(e.debt){/* a head of the same name (for example one with a due date) takes the payment */
       const own=!e.inc&&S.cats.find(c=>c.group!=='inc'&&c.due>=1&&dn(c.name).trim().toLowerCase()===name.toLowerCase());
@@ -468,17 +477,17 @@ function applyBackups(got){
     wantedFrom(r).forEach(w=>{
       seen.add(w.id);
       if(w.d<from){res.early++;return;}
-      if(w.d>today||skip.has(w.id)||!catById(w.c))return;
+      if(w.d>today||skip.has(w.id)||(w.t!=='tr'&&!catById(w.c)))return;
       const i=S.txns.findIndex(t=>t.id===w.id),cur=S.txns[i];
       if(cur){
         if(!cur.src)return;
-        if(cur.a===w.a&&cur.c===w.c&&cur.d===w.d&&(r.k!=='hs'||cur.n===w.n))return;
-        const t=Object.assign({},cur,{a:w.a,c:w.c,d:w.d},r.k==='hs'?{n:w.n}:{});S.txns[i]=t;res.put.push(t);res.upd++;return;
+        if(cur.a===w.a&&cur.c===w.c&&cur.d===w.d&&(w.t!=='tr'||(cur.ac===w.ac&&cur.to===w.to))&&(r.k!=='hs'||cur.n===w.n))return;
+        const t=Object.assign({},cur,{a:w.a,c:w.c,d:w.d},r.k==='hs'?{n:w.n}:{},w.t==='tr'?{ac:w.ac,to:w.to}:{});S.txns[i]=t;res.put.push(t);res.upd++;return;
       }
       /* already typed by hand: same day (salary: same month), same category, same amount */
       const hand=S.txns.find(t=>!t.src&&t.id.indexOf('ln_')!==0&&!used.has(t.id)&&t.t===w.t&&t.c===w.c&&(r.k==='sal'?monOf(t.d)===monOf(w.d):t.d===w.d)&&Math.abs(t.a-w.a)<=S.link.tol);
       if(hand){used.add(hand.id);res.same++;return;}
-      const t={id:w.id,d:w.d,t:w.t,a:w.a,c:w.c,ac:w.ac||syncAcc(r.k),n:w.n,at:new Date().toISOString(),src:r.k};
+      const t={id:w.id,d:w.d,t:w.t,a:w.a,c:w.c,ac:w.ac||syncAcc(r.k),n:w.n,at:new Date().toISOString(),src:r.k};if(w.to)t.to=w.to;
       S.txns.push(t);res.put.push(t);res.add++;
     });
     /* removed in the other app: remove the untouched auto entry too */
