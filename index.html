@@ -253,7 +253,7 @@ function langBoot(){
 }
 langBoot();
 /* ================= basics ================= */
-const APP='mane-budget',FORMAT=1,APP_VER='1.6',BK_PREFIX='Mane Budget Backup',LS_KEY='mb.v1';
+const APP='mane-budget',FORMAT=1,APP_VER='1.7',BK_PREFIX='Mane Budget Backup',LS_KEY='mb.v1';
 const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>Array.from((r||document).querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r2=x=>Math.round((+x||0)*100)/100;
@@ -868,6 +868,7 @@ function viewHome(){
     '<div class="hs">'+(isCur?(EN?"Month: ":'ತಿಂಗಳ ')+(+todayStr().slice(8))+'/'+daysIn(m)+(EN?" days passed · "+Math.round(pct)+"% of salary spent":' ದಿನ ಕಳೆದಿದೆ · ಸಂಬಳದ '+Math.round(pct)+'% ಖರ್ಚಾಗಿದೆ'):(EN?Math.round(pct)+"% of salary spent":'ಸಂಬಳದ '+Math.round(pct)+'% ಖರ್ಚಾಗಿದೆ'))+'</div>'+
     (st.overSalary>0?(EN?"<div class=\"hwarn\">⚠ Above salary by <b>":'<div class="hwarn">⚠ ಸಂಬಳಕ್ಕಿಂತ <b>')+inr(st.overSalary)+(EN?"</b> spent. This came from your savings.</div>":'</b> ಹೆಚ್ಚು ಖರ್ಚು. ಇದು ನಿಮ್ಮ ಉಳಿತಾಯದಿಂದ ಹೋಗಿದೆ.</div>'):'')+
     (EN?"<div class=\"hbtns\"><button data-act=\"add\">+ Add expense</button><button class=\"o\" data-act=\"addSalary\">Salary / income received</button></div></section>":'<div class="hbtns"><button data-act="add">+ ಖರ್ಚು ಸೇರಿಸಿ</button><button class="o" data-act="addSalary">ಸಂಬಳ / ಆದಾಯ ಬಂತು</button></div></section>');
+  h=h.replace(/<\/section>$/,'<div class="hbtns"><button class="o" data-act="adjust">⚖ '+TX('ಹಣ ಹೊಂದಿಸಿ (Cash / Bank)','Adjust money (Cash / Bank)')+'</button></div></section>');
   h+=orderHTML()+hubHTML();
   h+=startCard();
   /* plan status */
@@ -2023,7 +2024,49 @@ function leakCheck(id){
     persist(async()=>{if(added)await Store.saveSetup();await Store.saveTx(t);},TX('✓ ಉಳಿಸಲಾಯಿತು','✓ Saved'),ok=>{if(!ok){S.txns=S.txns.filter(x=>x!==t);render.force=true;render();}});
   });
 }
+/* ---- enter what is really in cash and bank; each difference is put where the person says ---- */
+function adjustSheet(){
+  if(Demo.on||!S.settings.setup)return;
+  const bal=balances(),A=S.accounts.filter(a=>!isCard(a));
+  const s=openSheet('<h3>⚖ '+TX('ಹಣ ಹೊಂದಿಸಿ','Adjust money')+'</h3><p class="muted small">'+TX('ಈಗ ನಿಜವಾಗಿ ಎಷ್ಟಿದೆ ಎಂದು ಹಾಕಿ. ಬದಲಾಗದ ಖಾತೆ ಖಾಲಿ ಬಿಡಿ.','Enter what you really have now. Leave an account empty to skip it.')+'</p>'+
+    A.map((a,i)=>'<label class="f" for="aj'+i+'">'+esc(dn(a.name))+' · '+TX('App ಲೆಕ್ಕ ','app shows ')+inr(bal[a.id])+'</label><input id="aj'+i+'" inputmode="decimal" autocomplete="off">').join('')+
+    '<div id="ajOut"></div><div class="acts"><button class="btn ghost" id="ajNo">'+TX('ರದ್ದು','Cancel')+'</button><button class="btn" id="ajOk">'+TX('ಉಳಿಸಿ','Save')+'</button></div>');
+  let plan={moves:[],rest:[]};
+  const opt=(v,t)=>'<option value="'+esc(v)+'">'+esc(t)+'</option>';
+  const draw=()=>{
+    const d=A.map((a,i)=>{const raw=$('#aj'+i,s).value.trim(),n=num(raw);return raw!==''&&n>=0?r2(n-bal[a.id]):0;});
+    plan={moves:[],rest:[]};
+    /* one account up and another down by some amount: that part is a withdrawal or deposit */
+    d.forEach((x,i)=>{d.forEach((y,j)=>{if(d[i]<-0.004&&d[j]>0.004){const m=r2(Math.min(-d[i],d[j]));plan.moves.push({from:A[i],to:A[j],a:m});d[i]=r2(d[i]+m);d[j]=r2(d[j]-m);}});});
+    d.forEach((x,i)=>{if(Math.abs(x)>0.004)plan.rest.push({acc:A[i],diff:x});});
+    $('#ajOut',s).innerHTML=plan.moves.map(m=>'<p class="notice">↔ '+inr(m.a)+' · '+esc(dn(m.from.name))+' → '+esc(dn(m.to.name))+' ('+TX('ವರ್ಗಾವಣೆ','transfer')+')</p>').join('')+
+      plan.rest.map((r,k)=>{const less=r.diff<0;return '<label class="f" for="ajS'+k+'">'+esc(dn(r.acc.name))+': <b class="'+(less?'neg':'pos')+'">'+(less?'−':'+')+inr(Math.abs(r.diff))+'</b> — '+TX('ಎಲ್ಲಿಗೆ ಹಾಕಬೇಕು?','where should it go?')+'</label><select id="ajS'+k+'">'+opt('',TX('ಆರಿಸಿ…','Choose…'))+
+        (less?opt('c_leak',TX('ಗೊತ್ತಿಲ್ಲ (ಲೆಕ್ಕ ಸಿಗದ ಖರ್ಚು)','Do not know (unknown spend)'))+opt('lend',TX('ಯಾರಿಗೋ ಕೊಟ್ಟೆ','Gave it to someone'))+S.cats.filter(c=>isSpendCat(c)&&!c.hidden&&c.id!=='c_leak').map(c=>opt(c.id,dn(c.name))).join('')
+             :S.cats.filter(c=>c.group==='inc'&&!c.hidden&&c.id!=='c_adj').map(c=>opt(c.id,dn(c.name))).join('')+opt('c_adj',TX('ಗೊತ್ತಿಲ್ಲ (ಲೆಕ್ಕ ಸರಿಪಡಿಕೆ)','Do not know (correction)')))+
+        opt('open',TX('ಆರಂಭದ ಹಣವೇ ತಪ್ಪಾಗಿತ್ತು','The starting amount was wrong'))+'</select>'+(less?'<input id="ajW'+k+'" placeholder="'+TX('ಯಾರಿಗೆ ಕೊಟ್ಟಿರಿ?','Given to whom?')+'" hidden autocomplete="off">':'');}).join('');
+    plan.rest.forEach((r,k)=>{const w=$('#ajW'+k,s);if(w)$('#ajS'+k,s).onchange=e=>{w.hidden=e.target.value!=='lend';};});
+  };
+  A.forEach((a,i)=>$('#aj'+i,s).oninput=draw);
+  $('#ajNo',s).onclick=closeSheet;
+  $('#ajOk',s).onclick=()=>{
+    if(!plan.moves.length&&!plan.rest.length)return toast(TX('✓ ವ್ಯತ್ಯಾಸ ಇಲ್ಲ','✓ No difference'));
+    const pick=plan.rest.map((r,k)=>({r,to:$('#ajS'+k,s).value,who:($('#ajW'+k,s)||{}).value||''}));
+    if(pick.some(x=>!x.to))return toast(TX('ವ್ಯತ್ಯಾಸ ಎಲ್ಲಿಗೆ ಹಾಕಬೇಕು ಆರಿಸಿ','Choose where each difference goes'),{kind:'bad'});
+    if(pick.some(x=>x.to==='lend'&&!x.who.trim()))return toast(TX('ಯಾರಿಗೆ ಕೊಟ್ಟಿರಿ ಹಾಕಿ','Enter who you gave it to'),{kind:'bad'});
+    const oldS=clone(pack(S)),txs=[],at=new Date().toISOString(),day=todayStr();let setup=false,link=false,n=0;
+    const id=()=>'j'+Date.now().toString(36)+(n++);
+    plan.moves.forEach(m=>txs.push({id:id(),d:day,t:'tr',a:m.a,ac:m.from.id,to:m.to.id,at}));
+    pick.forEach(x=>{const amt=r2(Math.abs(x.r.diff)),acc=x.r.acc.id;
+      if(x.to==='open'){const a=accById(acc);a.open=r2(a.open+x.r.diff);setup=true;return;}
+      if(x.to==='lend'){S.link.lend.push({id:id(),who:x.who.trim().slice(0,60),a:amt,d:day,due:'',n:'',ac:acc,ret:[]});link=true;return;}
+      if(!catById(x.to)){S.cats.push({id:x.to,name:x.to==='c_leak'?TX('ಲೆಕ್ಕ ಸಿಗದ ಖರ್ಚು','Unknown spend'):TX('ಲೆಕ್ಕ ಸರಿಪಡಿಕೆ','Correction'),group:x.to==='c_leak'?'other':'inc',amt:0,due:null,want:false,hidden:false});setup=true;}
+      txs.push({id:id(),d:day,t:x.r.diff<0?'exp':'inc',a:amt,ac:acc,c:x.to,at});});
+    txs.forEach(t=>S.txns.push(t));closeSheet();render.force=true;render();
+    persist(async()=>{if(setup)await Store.saveSetup();if(link)await Store.saveLink();for(const t of txs)await Store.saveTx(t);},TX('✓ ಹಣ ಹೊಂದಿಸಲಾಯಿತು','✓ Money adjusted'),ok=>{if(!ok){S=normalize(oldS);render.force=true;render();}});
+  };
+}
 const ACT={
+  adjust:()=>adjustSheet(),
   orderSeen:el=>{try{localStorage.setItem('mb_seen_order',el.dataset.id);}catch(e){}render.force=true;render();},
   hubApp:el=>openApp(el.dataset.x),
   appClose:()=>history.back(),
