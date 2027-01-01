@@ -64,3 +64,4 @@ Restore: ⚙ → Restore → file ಆರಿಸಿ → Drive → Home Budget → 
 - ನಾಲ್ಕು app ಗಳಿಗೆ ಒಂದೇ backup (ಆದೇಶದ PDF ಸೇರಿ).
 
 - 2.6: head-wise income and expenses; balance carries forward by itself; opening money can be tapped and edited.
+- 2.7: every Home Stock income and expense account is its own head in the budget.
