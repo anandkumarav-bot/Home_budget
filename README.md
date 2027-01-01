@@ -71,3 +71,4 @@ Restore: ⚙ → Restore → file ಆರಿಸಿ → Drive → Home Budget → 
 - 2.11: Help tab in the bottom bar, menu by menu with examples; Adjust is on the home card.
 - 2.12: EMI, loans, card bills, money given and got back come in from Home Stock.
 - 2.13: no money entry buttons here (except adjust); entries come from the other apps.
+- 2.14: a scheduled head with a due day gets the Home Stock payment of the same name.
