@@ -62,3 +62,5 @@ Restore: ⚙ → Restore → file ಆರಿಸಿ → Drive → Home Budget → 
 - ಅವುಗಳ ದಾಖಲೆ ತಾನಾಗಿ ಬಜೆಟ್‌ಗೆ ಬರುತ್ತದೆ.
 - ಕೊಟ್ಟ ಹಣ, ಲೆಕ್ಕ ಸಿಗದ ಹಣ, Credit card, ಉಳಿತಾಯ.
 - ನಾಲ್ಕು app ಗಳಿಗೆ ಒಂದೇ backup (ಆದೇಶದ PDF ಸೇರಿ).
+
+- 2.6: head-wise income and expenses; balance carries forward by itself; opening money can be tapped and edited.

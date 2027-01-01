@@ -254,7 +254,7 @@ function langBoot(){
 }
 langBoot();
 /* ================= basics ================= */
-const APP='mane-budget',FORMAT=1,APP_VER='2.5',BK_PREFIX='Mane Budget Backup',LS_KEY='mb.v1';
+const APP='mane-budget',FORMAT=1,APP_VER='2.6',BK_PREFIX='Mane Budget Backup',LS_KEY='mb.v1';
 const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>Array.from((r||document).querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r2=x=>Math.round((+x||0)*100)/100;
@@ -342,8 +342,9 @@ function hsSum(data){
   for(const m in months)for(const f in months[m])months[m][f]=r2(months[m][f]);
   const info={items:0,low:0,out:0};
   for(const id in(data.s||{})){const x=data.s[id]||{},q=+x.q||0,mn=+x.m||0;if(!q&&!mn)continue;info.items++;if(q<=0)info.out++;else if(q<=mn)info.low++;}
+  const open={};((data.fa&&data.fa.l)||[]).forEach(l=>{if(l&&l.c&&+l.o){const k=/cash/i.test(l.n)?'a_cash':/post/i.test(l.n)?'a_post':'a_bank';open[k]=r2((open[k]||0)+ +l.o);}});
   const exp=hsExpenses(data);exp.forEach(e=>{rows++;if(!last||e.d>last)last=e.d;});
-  return{months,days,exp,last,rows,info};
+  return{months,days,exp,last,rows,info,open};
 }
 function sipSum(b){
   const months={},days={};let last=null,rows=0;
@@ -505,6 +506,9 @@ function autoSync(){
   got.forEach(r=>{const x={savedAt:now,importedAt:now,name:r.name,last:r.last,locked:false,months:r.months};if(r.info)x.info=r.info;
     const c=S.link[r.k];if(!c||JSON.stringify([c.months,c.info,c.name])!==JSON.stringify([x.months,x.info,x.name]))changed=true;
     S.link[r.k]=x;});
+  const hs=got.find(r=>r.k==='hs');let opened=false;
+  if(hs&&S.accounts.every(a=>!a.open))S.accounts.forEach(a=>{if(hs.open[a.id]){a.open=hs.open[a.id];opened=true;}});
+  if(opened)persist(()=>Store.saveSetup(),null);
   const res=applyBackups(got);
   if(!changed&&!res.put.length&&!res.del.length){render();return;}
   render();
@@ -696,8 +700,16 @@ function autoPlan(m){
   return{income:r2(income||(prev&&prev.income)||S.settings.salary||0),carry:0,alloc:alloc,virtual:true};
 }
 /* everything one month needs; ex = a txn id to leave out (while it is being edited) */
+/* money left over at the start of a month: opening money + everything received - everything spent before it */
+function broughtForward(m){
+  const from=(S.settings.startMonth||'0000-00')+'-01',to=m+'-01';
+  let v=sum(S.accounts.map(a=>a.open));if(to<=from)return r2(v);
+  ((S.link&&S.link.lend)||[]).forEach(l=>{if(l.d>=from&&l.d<to)v-=l.a;l.ret.forEach(x=>{if(x.d>=from&&x.d<to)v+=x.a;});});
+  S.txns.forEach(t=>{if(t.d<from||t.d>=to)return;const a=+t.a||0;if(t.t==='inc')v+=a;else if(t.t==='exp')v-=a;});
+  return r2(v);
+}
 function monthStats(m,ex){
-  const p=planOf(m);
+  const p=Object.assign({},planOf(m),{carry:m<S.settings.startMonth?0:broughtForward(m)});
   const tx=S.txns.filter(t=>monOf(t.d)===m&&t.id!==ex).sort(txSort);
   const byCat={},flags={};let inc=0,exp=0,save=0,want=0,unpl=0;
   tx.forEach(t=>{
@@ -944,7 +956,7 @@ function viewHome(){
   h+='<div class="tiles">'+
     '<button class="tile'+(st.want>0?' wn':'')+(EN?"\" data-act=\"filter\" data-f=\"want\"><small>Avoidable spend</small><b>":'" data-act="filter" data-f="want"><small>ಅನಗತ್ಯ ಖರ್ಚು</small><b>')+inr(st.want)+'</b></button></div>';
   h+=(EN?"<button class=\"btn\" style=\"width:100%;margin:0 0 12px\" data-act=\"anaGo\">📊 Finance and statistics analysis</button>":'<button class="btn" style="width:100%;margin:0 0 12px" data-act="anaGo">📊 ಹಣಕಾಸು ಮತ್ತು ಅಂಕಿಅಂಶ ವಿಶ್ಲೇಷಣೆ</button>');
-  h+=appsCard(m,st)+tallyCard()+linkHomeCard(m);
+  h+=headCard(m,st)+appsCard(m,st)+tallyCard()+linkHomeCard(m);
   /* dues */
   const dues=duesOf(m,st),open=dues.filter(x=>!x.done);
   if(dues.length){
@@ -976,6 +988,20 @@ function viewHome(){
     (EN?"<p class=\"small\" style=\"margin:4px 0 0\">At the start ":'<p class="small" style="margin:4px 0 0">ಆರಂಭದಲ್ಲಿ ')+inr(open0)+(EN?" · change <b class=\"":' ಇತ್ತು · ಬದಲಾವಣೆ <b class="')+(tot-open0<0?'neg':'pos')+'">'+(tot-open0>=0?'+':'')+inr(tot-open0)+'</b></p></div>';
   return h;
 }
+/* head = the account name for Home Stock entries, otherwise the category */
+function headSums(list){
+  const o={};list.forEach(t=>{const h=t.src==='hs'&&t.n?t.n.replace(/^Home Stock · /,''):catName(t.c);o[h]=(o[h]||0)+(+t.a||0);});
+  return Object.entries(o).sort((a,b)=>b[1]-a[1]);
+}
+function headCard(m,st){
+  const rows=l=>headSums(l).map(x=>kv(esc(x[0]),inr(x[1]))).join('')||'<p class="small muted" style="margin:0">—</p>';
+  const tx=S.txns.filter(t=>monOf(t.d)===m),c=+st.p.carry||0;
+  return'<div class="card"><h3>'+TX('ಆದಾಯ – head-wise','Income – head-wise')+'</h3>'+
+    (c?kv(TX('ಹಿಂದಿನ ಉಳಿಕೆ (carry forward)','Carried forward'),inr(c),c<0?'neg':'pos'):'')+rows(tx.filter(t=>t.t==='inc'))+
+    '<hr>'+kv('<b>'+TX('ಒಟ್ಟು','Total')+'</b>',inr(c+st.inc),'pos')+'</div>'+
+    '<div class="card"><h3>'+TX('ಖರ್ಚು – head-wise','Expenses – head-wise')+'</h3>'+rows(tx.filter(t=>t.t==='exp'))+
+    '<hr>'+kv('<b>'+TX('ಒಟ್ಟು ಖರ್ಚು','Total spent')+'</b>',inr(st.exp))+kv('<b>'+TX('ಉಳಿಕೆ (ಮುಂದಿನ ತಿಂಗಳಿಗೆ)','Balance (to next month)')+'</b>',inr(c+st.inc-st.exp),c+st.inc-st.exp<0?'neg':'pos')+'</div>';
+}
 /* the other three apps on the home page, from the last chosen backups */
 function kv(a,b,cls){return'<div class="ch" style="margin:0;padding:3px 0"><span class="small">'+a+'</span><b class="num'+(cls?' '+cls:'')+'">'+b+'</b></div>';}
 function appsCard(m,st){
@@ -995,14 +1021,15 @@ function appsCard(m,st){
   h+='</div><div class="card">'+head('hs','🧺 Home Stock');
   const q=L.hs&&L.hs.info;
   if(!q)h+=none('hs');else{const x=L.hs.months[m]||{d:0,m:0,f:0};
-    h+=kv('Daily buy',inr(x.d))+kv('Monthly buy',inr(x.m))+kv((EN?"Fuel":'ಇಂಧನ'),inr(x.f))+kv((EN?"This month's total":'ಈ ತಿಂಗಳ ಒಟ್ಟು'),inr(x.d+x.m+x.f))+kv((EN?"Items running low":'ಕಡಿಮೆ ಇರುವ ಸಾಮಾನು'),q.low,q.low?'warn':'')+kv((EN?"Items finished":'ಮುಗಿದಿರುವ ಸಾಮಾನು'),q.out,q.out?'neg':'');}
+    const heads=headSums(S.txns.filter(t=>t.src==='hs'&&t.t==='exp'&&monOf(t.d)===m&&!/^Home Stock · (Daily buy|Monthly buy|Fuel|ಇಂಧನ)$/.test(t.n)));
+    h+=kv('Daily buy',inr(x.d))+kv('Monthly buy',inr(x.m))+kv((EN?"Fuel":'ಇಂಧನ'),inr(x.f))+heads.map(z=>kv(esc(z[0]),inr(z[1]))).join('')+kv((EN?"This month's total":'ಈ ತಿಂಗಳ ಒಟ್ಟು'),inr(x.d+x.m+x.f+sum(heads.map(z=>z[1]))))+kv((EN?"Items running low":'ಕಡಿಮೆ ಇರುವ ಸಾಮಾನು'),q.low,q.low?'warn':'')+kv((EN?"Items finished":'ಮುಗಿದಿರುವ ಸಾಮಾನು'),q.out,q.out?'neg':'');}
   return h+'</div>';
 }
 /* every paisa: opening + income - spent must equal the accounts, and the accounts must equal the real money */
 function tallyCard(){
   const from=S.settings.startMonth+'-01',bal=balances(),op=sum(S.accounts.map(a=>a.open));
   const tx=S.txns.filter(t=>t.d>=from),inc=sum(tx.filter(t=>t.t==='inc').map(t=>t.a)),ex=sum(tx.filter(t=>t.t==='exp').map(t=>t.a)),tot=sum(Object.values(bal));
-  let h=(EN?"<div class=\"card\"><h3>🧮 Paisa tally</h3>":'<div class="card"><h3>🧮 ಪೈಸೆ ಲೆಕ್ಕ ತಾಳೆ</h3>')+kv((EN?"Opening money":'ಆರಂಭದ ಹಣ'),inr(op))+kv((EN?"+ Income received":'+ ಬಂದ ಆದಾಯ'),inr(inc),'pos')+kv((EN?"− Total spent":'− ಒಟ್ಟು ಖರ್ಚು'),inr(ex))+kv((EN?"= Should be, by the books":'= ಲೆಕ್ಕದ ಪ್ರಕಾರ ಇರಬೇಕಾದದ್ದು'),inr(tot));
+  let h=(EN?"<div class=\"card\"><h3>🧮 Paisa tally</h3>":'<div class="card"><h3>🧮 ಪೈಸೆ ಲೆಕ್ಕ ತಾಳೆ</h3>')+'<button class="mrow" data-act="startSheet"><span>'+(EN?"Opening money":'ಆರಂಭದ ಹಣ')+'<small class="muted">'+TX('ಹಾಕಲು / ತಿದ್ದಲು ಒತ್ತಿ ✎','Tap to enter / edit ✎')+'</small></span><b class="num">'+inr(op)+'</b></button>'+kv((EN?"+ Income received":'+ ಬಂದ ಆದಾಯ'),inr(inc),'pos')+kv((EN?"− Total spent":'− ಒಟ್ಟು ಖರ್ಚು'),inr(ex))+kv((EN?"= Should be, by the books":'= ಲೆಕ್ಕದ ಪ್ರಕಾರ ಇರಬೇಕಾದದ್ದು'),inr(tot));
   h+=(EN?"<p class=\"small muted\" style=\"margin:8px 0 2px\">Compare with the real money in hand / bank:</p>":'<p class="small muted" style="margin:8px 0 2px">ನಿಜವಾಗಿ ಕೈಯಲ್ಲಿ / Bank ನಲ್ಲಿ ಇರುವುದನ್ನು ಹೋಲಿಸಿ:</p>');
   h+=S.accounts.map(a=>{const x=S.link.actual[a.id],card=isCard(a),b=bal[a.id];let msg=(EN?"Not compared yet":'ಇನ್ನೂ ಹೋಲಿಸಿಲ್ಲ');let cls='muted';
     if(x){const real=card?-Math.abs(x.v):x.v,df=r2(real-b);msg=fmtDate(x.d)+(EN?" : ":' ರಂದು ')+inr(x.v)+' · '+(df===0?(EN?"✓ Tallies":'✓ ತಾಳೆಯಾಗಿದೆ'):(df<0?(EN?"Versus books: ":'ಲೆಕ್ಕಕ್ಕಿಂತ ')+inr(-df)+(EN?" less":' ಕಡಿಮೆ'):(EN?"Versus books: ":'ಲೆಕ್ಕಕ್ಕಿಂತ ')+inr(df)+(EN?" more":' ಹೆಚ್ಚು')));cls=df===0?'pos':'neg';}
@@ -1267,14 +1294,14 @@ function startSheet(){
   $('#ssOk',s).onclick=()=>{
     const sm=$('#ssM',s).value,sal=num($('#ssSal',s).value);
     if(!isMon(sm))return toast((EN?"Choose the start month":'ಆರಂಭದ ತಿಂಗಳು ಆರಿಸಿ'),{kind:'bad'});
-    if(!(sal>0))return toast((EN?"Enter the salary":'ಸಂಬಳದ ಮೊತ್ತ ಹಾಕಿ'),{kind:'bad'});
+    if(sal<0)return toast((EN?"Enter the salary":'ಸಂಬಳದ ಮೊತ್ತ ಹಾಕಿ'),{kind:'bad'});
     const bad=$$('[data-ssacc]',s).find(i=>i.value.trim()&&!isFinite(num(i.value)));if(bad)return toast((EN?"Invalid amount":'ಮೊತ್ತ ಸರಿಯಿಲ್ಲ'),{kind:'bad'});
     const oldS=clone(S.settings),oldA=clone(S.accounts),oldP=S.plans[sm]?clone(S.plans[sm]):null;
     const vals={};$$('[data-ssacc]',s).forEach(i=>{vals[i.dataset.ssacc]=num(i.value);});
-    S.settings.startMonth=sm;S.settings.salary=r2(sal);
+    S.settings.startMonth=sm;S.settings.salary=sal>0?r2(sal):0;
     S.accounts.forEach(a=>{if(!(a.id in vals))return;const v=vals[a.id];const x=isFinite(v)?r2(Math.abs(v)):0;a.open=isCard(a)?-x:(isFinite(v)?r2(v):0);});
     /* a saved first-month plan with no salary in it takes the salary now */
-    const p=S.plans[sm],fixPlan=!!(p&&!(+p.income>0));if(fixPlan)p.income=r2(sal);
+    const p=S.plans[sm],fixPlan=!!(p&&sal>0&&!(+p.income>0));if(fixPlan)p.income=r2(sal);
     UI.m=null;delete UI.draft[sm];closeSheet();render.force=true;render();
     persist(()=>Promise.all([Store.saveSetup(),fixPlan?Store.savePlan(sm):null]),(EN?"✓ Start details saved":'✓ ಆರಂಭದ ವಿವರ ಉಳಿಸಲಾಯಿತು'),ok=>{if(!ok){S.settings=oldS;S.accounts=oldA;if(oldP)S.plans[sm]=oldP;render.force=true;render();}});
   };
@@ -1290,7 +1317,7 @@ function catRow(c,plan,spent){
 
 /* ---------- plan ---------- */
 function draftOf(m){
-  if(!UI.draft[m]){const p=planOf(m);UI.draft[m]={income:p.income||0,carry:p.carry||0,alloc:Object.assign({},p.alloc||{}),dirty:false,keep:true};}
+  if(!UI.draft[m]){const p=planOf(m);UI.draft[m]={income:p.income||0,carry:monthStats(m).p.carry||0,alloc:Object.assign({},p.alloc||{}),dirty:false,keep:true};}
   return UI.draft[m];
 }
 function viewPlan(){
@@ -1306,14 +1333,14 @@ function viewPlan(){
   return h;
 }
 function viewPlanOld(){
-  const m=UI.m,p=planOf(m),dr=UI.draft[m]&&UI.draft[m].dirty?UI.draft[m]:null,src=dr||p;
+  const m=UI.m,p=Object.assign({},planOf(m),{carry:monthStats(m).p.carry}),dr=UI.draft[m]&&UI.draft[m].dirty?UI.draft[m]:null,src=dr||p;
   const prev=monthStats(addMon(m,-1)),st=monthStats(m);
   const v=x=>x>0?String(x):'';
   let h='<h2>'+esc(monName(m))+(EN?" Plan</h2><p class=\"muted small\" style=\"margin-top:0\">Give every rupee a job before the salary arrives. \"Unassigned money\" should reach zero.</p>":' ಯೋಜನೆ</h2><p class="muted small" style="margin-top:0">ಸಂಬಳ ಬರುವ ಮುನ್ನವೇ ಪ್ರತಿ ರೂಪಾಯಿಗೂ ಕೆಲಸ ಕೊಡಿ. "ಹಂಚದ ಹಣ" ಸೊನ್ನೆ ಆಗುವವರೆಗೆ ಹಂಚಿ.</p>');
   if(p.virtual&&!dr)h+=(EN?"<div class=\"notice\">This month's plan is filled automatically from your salary, your other apps and your last plan. Fill any empty box once; it repeats every month.</div>":'<div class="notice">ಸಂಬಳ, ಉಳಿದ app ಗಳು ಮತ್ತು ಹಿಂದಿನ ಯೋಜನೆಯಿಂದ ತಾನಾಗಿ ತುಂಬಿದೆ. ಖಾಲಿ box ಅನ್ನು ಒಮ್ಮೆ ತುಂಬಿ ಉಳಿಸಿ; ಮುಂದಿನ ತಿಂಗಳು ತಾನೇ ಬರುತ್ತದೆ.</div>');
   if(p.closed)h+=(EN?"<div class=\"notice\">✓ This month is closed (monthly report).</div>":'<div class="notice">✓ ಈ ತಿಂಗಳು ಮುಚ್ಚಲಾಗಿದೆ (ತಿಂಗಳ ವರದಿ).</div>');
   h+=(EN?"<div class=\"card\"><div class=\"pgrid\"><div class=\"prow\"><label for=\"pInc\">Salary / income<small>Take-home Net":'<div class="card"><div class="pgrid"><div class="prow"><label for="pInc">ಸಂಬಳ / ಆದಾಯ<small>ಕೈಗೆ ಬರುವ Net')+(st.inc>0?(EN?" · received ":' · ಬಂದದ್ದು ')+inr(st.inc):'')+'</small></label><input id="pInc" data-pf="income" inputmode="decimal" value="'+esc(v(src.income))+'" placeholder="0" autocomplete="off"></div>'+
-    (EN?"<div class=\"prow\"><label for=\"pCar\">Previous balance (+) / shortfall (−)<small>Filled when a month is closed</small></label><input id=\"pCar\" data-pf=\"carry\" inputmode=\"decimal\" value=\"":'<div class="prow"><label for="pCar">ಹಿಂದಿನ ಉಳಿಕೆ (+) / ಕೊರತೆ (−)<small>ತಿಂಗಳು ಮುಚ್ಚುವಾಗ ತುಂಬುತ್ತದೆ</small></label><input id="pCar" data-pf="carry" inputmode="decimal" value="')+esc(src.carry?String(src.carry):'')+'" placeholder="0" autocomplete="off"></div></div></div>';
+    (EN?"<div class=\"prow\"><label for=\"pCar\">Previous balance (+) / shortfall (−)<small>Comes by itself from earlier months</small></label><input id=\"pCar\" data-pf=\"carry\" inputmode=\"decimal\" value=\"":'<div class="prow"><label for="pCar">ಹಿಂದಿನ ಉಳಿಕೆ (+) / ಕೊರತೆ (−)<small>ಹಿಂದಿನ ತಿಂಗಳುಗಳಿಂದ ತಾನಾಗಿ ಬರುತ್ತದೆ</small></label><input id="pCar" data-pf="carry" readonly inputmode="decimal" value="')+esc(p.carry?String(p.carry):'')+'" placeholder="0" autocomplete="off"></div></div></div>';
   GROUPS.filter(g=>g.id!=='inc').forEach(g=>{
     const cs=S.cats.filter(c=>c.group===g.id&&(!c.hidden||(+src.alloc[c.id]||0)>0));if(!cs.length)return;
     h+='<div class="gh"><span>'+esc(g.name)+'</span><span class="num" id="gs_'+g.id+'"></span></div><div class="card"><div class="pgrid">'+cs.map(c=>{
@@ -1333,7 +1360,7 @@ function readPlanInputs(){
 }
 function planSummary(){
   const el=$('#psum');if(!el)return;
-  const m=UI.m,dr=UI.draft[m]&&UI.draft[m].dirty?UI.draft[m]:null,src=dr||planOf(m);
+  const m=UI.m,dr=UI.draft[m]&&UI.draft[m].dirty?UI.draft[m]:null,src=Object.assign({},dr||planOf(m),{carry:monthStats(m).p.carry});
   const st=monthStats(m);
   const base=r2(Math.max(+src.income||0,st.inc)+(+src.carry||0));
   let planned=0;const gs={};for(const k in src.alloc){const c=catById(k);if(c&&isSpendCat(c)){planned+=+src.alloc[k];gs[c.group]=(gs[c.group]||0)+(+src.alloc[k]);}}
@@ -1424,6 +1451,7 @@ function viewReport(){
   return h;
 }
 function closeCard(m,st){
+  return'';
   const cm=curMon();if(m>cm)return'';
   const p=S.plans[m],nx=addMon(m,1),np=S.plans[nx];
   let h=(EN?"<div class=\"card\"><h3>Close the month</h3>":'<div class="card"><h3>ತಿಂಗಳ ಮುಕ್ತಾಯ</h3>');
@@ -2179,7 +2207,7 @@ const ACT={
   planReset:()=>{delete UI.draft[UI.m];render.force=true;render();},
   planSave:el=>{
     {const m=UI.m,dd=UI.draft[m]&&UI.draft[m].dirty?readPlanInputs():null,sr=dd||planOf(m),st=monthStats(m);
-      const base=r2(Math.max(+sr.income||0,st.inc)+(+sr.carry||0));let pl=0;for(const k in sr.alloc){const c=catById(k);if(c&&isSpendCat(c))pl+=+sr.alloc[k]||0;}
+      const base=r2(Math.max(+sr.income||0,st.inc)+(+st.p.carry||0));let pl=0;for(const k in sr.alloc){const c=catById(k);if(c&&isSpendCat(c))pl+=+sr.alloc[k]||0;}
       if(pl>base+0.5&&!(el&&el.dataset&&el.dataset.sure))return confirmSheet((EN?"Assigned more than salary":'ಸಂಬಳಕ್ಕಿಂತ ಹೆಚ್ಚು ಹಂಚಿದ್ದೀರಿ'),(EN?"Assigned ":'ಹಂಚಿದ್ದು ')+inr(pl)+(EN?", salary + balance ":', ಸಂಬಳ + ಉಳಿಕೆ ')+inr(base)+'. '+inr(pl-base)+(EN?" will come from savings. Save anyway?":' ಉಳಿತಾಯದಿಂದ ಹೋಗುತ್ತದೆ. ಹಾಗೆಯೇ ಉಳಿಸಬೇಕೇ?'),(EN?"Save anyway":'ಹಾಗೆಯೇ ಉಳಿಸಿ'),()=>ACT.planSave({dataset:{sure:'1'}}));}
     const m=UI.m,d=UI.draft[m]&&UI.draft[m].dirty?readPlanInputs():null,src=d||planOf(m),keep=$('#pKeep')?$('#pKeep').checked:true;
     const old=S.plans[m]?clone(S.plans[m]):null,oldCats=clone(S.cats),oldSal=S.settings.salary;
