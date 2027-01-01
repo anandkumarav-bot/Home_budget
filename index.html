@@ -256,7 +256,7 @@ function langBoot(){
 }
 langBoot();
 /* ================= basics ================= */
-const APP='mane-budget',FORMAT=1,APP_VER='2.15',BK_PREFIX='Mane Budget Backup',LS_KEY='mb.v1';
+const APP='mane-budget',FORMAT=1,APP_VER='2.16',BK_PREFIX='Mane Budget Backup',LS_KEY='mb.v1';
 const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>Array.from((r||document).querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r2=x=>Math.round((+x||0)*100)/100;
@@ -362,7 +362,8 @@ function hsSum(data){
   const months={},days={};let last=null,rows=0;
   for(const k in(data.d||{})){if(!isDate(k))continue;const rs=(data.d[k]&&data.d[k].rows)||[];
     rs.forEach(r=>{const a=(+r.q||0)*(+r.p||0);if(!(a>0))return;const c=+r.c,kind=c===HS_FUEL?'f':(r.m?'m':(HS_DAILY.indexOf(c)>=0?'d':'m'));
-      const x=months[k.slice(0,7)]||(months[k.slice(0,7)]={d:0,m:0,f:0});x[kind]+=a;(days[k]||(days[k]={d:0,m:0,f:0}))[kind]+=a;rows++;if(!last||k>last)last=k;});}
+      const x=months[k.slice(0,7)]||(months[k.slice(0,7)]={d:0,m:0,f:0});x[kind]+=a;{const F=data.fa||{},w=kind==='f'?(r.m?'m':'d'):kind,pd=data.d[k].pd||{},pm=r.pm||pd[w]||(w==='d'?F.pfd:F.pfm)||F.pf||'Bank';
+        const key=/cash/i.test(pm)?kind+'c':kind,y=days[k]||(days[k]={d:0,m:0,f:0});y[key]=(y[key]||0)+a;}rows++;if(!last||k>last)last=k;});}
   for(const m in months)for(const f in months[m])months[m][f]=r2(months[m][f]);
   const info={items:0,low:0,out:0};
   for(const id in(data.s||{})){const x=data.s[id]||{},q=+x.q||0,mn=+x.m||0;if(!q&&!mn)continue;info.items++;if(q<=0)info.out++;else if(q<=mn)info.low++;}
@@ -434,7 +435,7 @@ const readText=f=>f.text?f.text():new Promise((res,rej)=>{const r=new FileReader
 function wantedFrom(r){
   const out=[],L=S.link;
   if(r.k==='hs')for(const d in r.days){const x=r.days[d];
-    [['d','hsDaily','Home Stock · Daily buy'],['m','hsMonthly','Home Stock · Monthly buy'],['f','hsFuel',(EN?"Home Stock · Fuel":'Home Stock · ಇಂಧನ')]].forEach(z=>{if(x[z[0]]>0)out.push({id:'ln_hs_'+d+'_'+z[0],d,t:'exp',c:L.map[z[1]],a:r2(x[z[0]]),n:z[2]});});}
+    [['d','hsDaily','Home Stock · Daily buy'],['m','hsMonthly','Home Stock · Monthly buy'],['f','hsFuel',(EN?"Home Stock · Fuel":'Home Stock · ಇಂಧನ')]].forEach(z=>{[[z[0],'bank',''],[z[0]+'c','cash','c']].forEach(q=>{const ac=S.accounts.find(y=>y.kind===q[1]);if(x[q[0]]>0)out.push({id:'ln_hs_'+d+'_'+z[0]+q[2],d,t:'exp',c:L.map[z[1]],a:r2(x[q[0]]),n:z[2],ac:ac?ac.id:''});});});}
   if(r.k==='hs')(r.exp||[]).forEach(e=>{const acc=(post,cash)=>(post&&accById('a_post'))||S.accounts.find(x=>x.kind===(cash?'cash':'bank'));
     if(e.tr){const f=acc(e.post,e.cash),t=acc(e.toPost,e.toCash);if(f&&t&&f.id!==t.id)out.push({id:'ln_hs_x'+e.id,d:e.d,t:'tr',c:'',a:e.a,n:'Home Stock · '+e.n,ac:f.id,to:t.id});return;}
     const a=(e.post&&accById('a_post'))||S.accounts.find(x=>x.kind===(e.cash?'cash':'bank'));out.push({id:'ln_hs_x'+e.id,d:e.d,t:e.inc?'inc':'exp',c:catById(e.c)?e.c:'c_misc',a:e.a,n:'Home Stock · '+e.n,ac:a?a.id:''});});
@@ -481,8 +482,8 @@ function applyBackups(got){
       const i=S.txns.findIndex(t=>t.id===w.id),cur=S.txns[i];
       if(cur){
         if(!cur.src)return;
-        if(cur.a===w.a&&cur.c===w.c&&cur.d===w.d&&(w.t!=='tr'||(cur.ac===w.ac&&cur.to===w.to))&&(r.k!=='hs'||cur.n===w.n))return;
-        const t=Object.assign({},cur,{a:w.a,c:w.c,d:w.d},r.k==='hs'?{n:w.n}:{},w.t==='tr'?{ac:w.ac,to:w.to}:{});S.txns[i]=t;res.put.push(t);res.upd++;return;
+        if(cur.a===w.a&&cur.c===w.c&&cur.d===w.d&&(!w.ac||cur.ac===w.ac)&&(w.t!=='tr'||cur.to===w.to)&&(r.k!=='hs'||cur.n===w.n))return;
+        const t=Object.assign({},cur,{a:w.a,c:w.c,d:w.d},r.k==='hs'?{n:w.n}:{},w.ac?{ac:w.ac}:{},w.t==='tr'?{to:w.to}:{});S.txns[i]=t;res.put.push(t);res.upd++;return;
       }
       /* already typed by hand: same day (salary: same month), same category, same amount */
       const hand=S.txns.find(t=>!t.src&&t.id.indexOf('ln_')!==0&&!used.has(t.id)&&t.t===w.t&&t.c===w.c&&(r.k==='sal'?monOf(t.d)===monOf(w.d):t.d===w.d)&&Math.abs(t.a-w.a)<=S.link.tol);

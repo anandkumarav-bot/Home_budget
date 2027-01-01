@@ -73,3 +73,4 @@ Restore: ⚙ → Restore → file ಆರಿಸಿ → Drive → Home Budget → 
 - 2.13: no money entry buttons here (except adjust); entries come from the other apps.
 - 2.14: a scheduled head with a due day gets the Home Stock payment of the same name.
 - 2.15: cash withdrawals and deposits entered in Home Stock come in as transfers.
+- 2.16: Home Stock daily and monthly buys come out of the bank unless Cash was chosen.
