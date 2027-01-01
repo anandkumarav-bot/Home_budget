@@ -249,12 +249,12 @@ function langBoot(){
   document.title='Mane Budget';
   const put=(sel,v)=>{const e=document.querySelector(sel);if(e)e.lastChild.textContent=v;};
   put('.brand','Mane Budget');put('#main .empty','Opening…');
-  put('.tabs [data-tab=home]','Home');put('.tabs [data-tab=plan]','Plan');put('.tabs .add','Add');put('.tabs [data-tab=tx]','Entries');put('.tabs [data-tab=report]','Analysis');
-  [['[data-act=mprev]','Previous month'],['[data-act=mnext]','Next month'],['header [data-tab=more]','More (settings, backup)'],['.tabs .add','Add expense / income']].forEach(x=>{const e=document.querySelector(x[0]);if(e)e.setAttribute('aria-label',x[1]);});
+  put('.tabs [data-tab=home]','Home');put('.tabs [data-tab=plan]','Plan');put('.tabs .add','Adjust');put('.tabs [data-tab=tx]','Entries');put('.tabs [data-tab=report]','Analysis');
+  [['[data-act=mprev]','Previous month'],['[data-act=mnext]','Next month'],['header [data-tab=more]','More (settings, backup)'],['.tabs .add','Adjust money']].forEach(x=>{const e=document.querySelector(x[0]);if(e)e.setAttribute('aria-label',x[1]);});
 }
 langBoot();
 /* ================= basics ================= */
-const APP='mane-budget',FORMAT=1,APP_VER='1.9',BK_PREFIX='Mane Budget Backup',LS_KEY='mb.v1';
+const APP='mane-budget',FORMAT=1,APP_VER='2.0',BK_PREFIX='Mane Budget Backup',LS_KEY='mb.v1';
 const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>Array.from((r||document).querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r2=x=>Math.round((+x||0)*100)/100;
@@ -478,7 +478,51 @@ function autoSync(){
   persist(async()=>{await Store.saveLink();await writeSync(res);},()=>{if(res.add||res.upd||res.rem)toast(TX('✓ ಉಳಿದ app ಗಳಿಂದ ತಾನಾಗಿ ಬಂತು: ','✓ Read from your other apps: ')+(res.add+res.upd+res.rem));},
     ok=>{if(!ok){S.link=old;S.txns=oldTx;render.force=true;render();}});
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoSync();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){autoSync();pullBackup(false);}});
+
+/* a dated copy of all four apps is kept inside this app: on the button, and once a day for 10 pm */
+const SNAP_KEEP=7;let SNAPS=[],pulling=false;
+function snapDb(mode,fn){
+  return new Promise((res,rej)=>{const q=indexedDB.open('mane-budget-snap',1);q.onupgradeneeded=()=>q.result.createObjectStore('s');q.onerror=()=>rej(q.error);
+    q.onsuccess=()=>{const db=q.result,t=db.transaction('s',mode),out=fn(t.objectStore('s'));t.oncomplete=()=>{db.close();res(out);};t.onerror=t.onabort=()=>{db.close();rej(t.error);};};});
+}
+async function snapList(){
+  const got=await snapDb('readonly',st=>{const o=[];st.openCursor().onsuccess=e=>{const c=e.target.result;if(c){o.push(Object.assign({id:String(c.key)},c.value));c.continue();}};return o;});
+  SNAPS=got.sort((a,b)=>a.id<b.id?1:-1);
+}
+const lastPull=()=>{try{return localStorage.getItem('mb_last_pull')||'';}catch(e){return'';}};
+/* the latest 10 pm that has already passed */
+function pullDue(){const d=new Date();if(d.getHours()<22)d.setDate(d.getDate()-1);d.setHours(22,0,0,0);return d;}
+async function pullBackup(byHand){
+  if(pulling||Demo.on||!loaded||Store.mode!=='local'||!S.settings.setup||!window.indexedDB||document.body.classList.contains('sh'))return;
+  if(!byHand){const l=lastPull();if(l&&new Date(l)>=pullDue())return;}
+  pulling=true;
+  try{
+    autoSync();
+    const txt=await makeBackup(),at=new Date().toISOString(),id=stampIST().slice(0,10);
+    await snapDb('readwrite',st=>st.put({at,txt},id));
+    await snapList();
+    for(const old of SNAPS.slice(SNAP_KEEP))await snapDb('readwrite',st=>st.delete(old.id));
+    SNAPS=SNAPS.slice(0,SNAP_KEEP);
+    localStorage.setItem('mb_last_pull',at);
+    if(UI.tab==='more'||byHand){render.force=true;render();}
+    if(byHand)toast(TX('✓ ಎಲ್ಲಾ app ಗಳ backup ತೆಗೆದುಕೊಂಡಿದೆ','✓ Backup of all apps taken'));
+  }catch(e){console.error(e);if(byHand)toast(TX('✗ Backup ಆಗಲಿಲ್ಲ, ಮತ್ತೆ ಒತ್ತಿ','✗ Backup failed, tap again'),{kind:'bad'});}
+  finally{pulling=false;}
+}
+function pullHTML(){
+  const L=S.link,l=lastPull();
+  return '<div class="card"><h3>'+TX('ಎಲ್ಲಾ app ಗಳ backup','Backup of all apps')+'</h3>'+
+    '<p class="small muted" style="margin-top:0">'+TX('File ಆರಿಸಬೇಕಿಲ್ಲ. ದಿನಕ್ಕೊಮ್ಮೆ ರಾತ್ರಿ 10 ರ backup: ಆಗ app ತೆರೆದಿಲ್ಲದಿದ್ದರೆ, ಮುಂದೆ ತೆರೆದ ತಕ್ಷಣ.','No files to choose. A daily 10 pm backup: if the app is not open then, it is taken as soon as you next open it.')+'</p>'+
+    '<div class="row-btns" style="margin-top:0"><button class="btn" data-act="pullNow">🔄 '+TX('ಈಗಲೇ backup ತೆಗೆದುಕೊಳ್ಳಿ','Take backup now')+'</button></div>'+
+    '<p class="small">'+TX('ಕೊನೆಯ backup: ','Last backup: ')+'<b>'+(l?esc(bkWhen(l)):'—')+'</b></p>'+
+    ['hs','sal','sip'].map(k=>{const x=L[k];return'<div class="mrow"><span>'+esc(LINK_APPS[k])+'<small>'+(x?TX('ಕೊನೆಯ ದಾಖಲೆ ','last record ')+(x.last?fmtDate(x.last):'—'):TX('ಇನ್ನೂ ದಾಖಲೆ ಇಲ್ಲ','No records yet'))+'</small></span><button class="btn sm ghost" data-act="hubApp" data-x="'+k+'">'+TX('ತೆರೆಯಿರಿ','Open')+'</button></div>';}).join('')+
+    (SNAPS.length?'<details><summary>'+TX('ಉಳಿಸಿದ backup ಗಳು','Saved backups')+' ('+SNAPS.length+')</summary>'+SNAPS.map(x=>'<div class="mrow"><span>'+esc(bkWhen(x.at))+'</span><button class="btn sm ghost" data-act="snapRestore" data-id="'+esc(x.id)+'">Restore</button></div>').join('')+'</details>':'')+
+    '<div class="row-btns"><button class="btn sm soft" data-act="snapSave">⬇ '+TX('ಒಂದೇ file ಆಗಿ Downloads ಗೆ ಉಳಿಸಿ','Save as one file to Downloads')+'</button></div>'+
+    '<p class="small muted">'+TX('⚠ ಮೇಲಿನ ಪ್ರತಿಗಳು ಇದೇ ಫೋನ್‌ನಲ್ಲಿರುತ್ತವೆ. ಫೋನ್ ಕಳೆದರೆ ಅಥವಾ Chrome data ಅಳಿಸಿದರೆ ಹೋಗುತ್ತವೆ; ಆಗಾಗ file ಉಳಿಸಿ ಬೇರೆ ಕಡೆ ಇಡಿ.','⚠ These copies stay on this phone only. Save a file now and then and keep it elsewhere.')+'</p>'+
+    '<details><summary>'+TX('ಬೇರೆ ಫೋನ್‌ನ backup file ಸೇರಿಸಲು','Add backup files from another phone')+'</summary><input type="file" id="lkMain" class="lkFile" multiple accept=".json,.txt,application/json,text/plain"></details></div>';
+}
+setInterval(()=>{if(!document.hidden)pullBackup(false);},60000);
 
 /* the comparison for one month: rows with the other app's total, the budget's total and the gap */
 function linkRows(m){
@@ -542,16 +586,7 @@ function linkHomeCard(m){
 }
 function viewLink(){
   const L=S.link,m=UI.m;
-  let h=(EN?"<h2>Link apps</h2><p class=\"small muted\" style=\"margin-top:0\">Once a week, choose the backup files of the three apps. Purchases, SIP and salary are recorded here by date automatically. Choosing the same file again does not add twice. Nothing changes in those apps.</p>":'<h2>ಆ್ಯಪ್ ಜೋಡಣೆ</h2><div class="notice">✓ ಈ ಫೋನ್‌ನ app ಗಳ ದಾಖಲೆ ತಾನಾಗಿ ಬರುತ್ತದೆ. Backup file ಆರಿಸಬೇಕಿಲ್ಲ (ಬೇರೆ ಫೋನ್‌ನ file ಇದ್ದರೆ ಮಾತ್ರ).</div><p class="small muted" style="margin-top:0">ವಾರಕ್ಕೊಮ್ಮೆ ಮೂರು ಆ್ಯಪ್‌ಗಳ backup file ಆರಿಸಿ. ಖರೀದಿ, SIP ಮತ್ತು ಸಂಬಳ ದಿನಾಂಕವಾರು ಇಲ್ಲಿ ತಾನಾಗೇ ದಾಖಲಾಗುತ್ತವೆ. ಅದೇ file ಮತ್ತೆ ಆರಿಸಿದರೂ ಎರಡು ಬಾರಿ ಸೇರುವುದಿಲ್ಲ. ಆ ಮೂರು ಆ್ಯಪ್‌ಗಳಿಗೆ ಏನೂ ಬದಲಾಗುವುದಿಲ್ಲ.</p>')+
-  (UI.sync?'<div class="notice">✓ '+esc(UI.sync)+'</div>':'')+
-  '<details class="card"'+(L.hs||L.sal||L.sip?'':' open')+(EN?"><summary>What to do weekly (4 steps)</summary><ol class=\"small\"><li>Open Home Stock: More → Backup → <b>Backup now</b>.</li><li>Open Salary app: More → Backup.</li><li>Open SIP Tracker: More → <b>Backup now</b>.</li><li>Choose all three files here together (they are in the phone's Downloads).</li></ol></details>":'><summary>ವಾರಕ್ಕೊಮ್ಮೆ ಮಾಡಬೇಕಾದದ್ದು (4 ಹಂತ)</summary><ol class="small"><li>Home Stock ತೆರೆದು More → Backup → <b>Backup now</b>.</li><li>ಸಂಬಳ ಆ್ಯಪ್ ತೆರೆದು More → Backup.</li><li>SIP Tracker ತೆರೆದು More → <b>Backup ಈಗ</b>.</li><li>ಇಲ್ಲಿ ಕೆಳಗೆ ಮೂರೂ file ಒಂದೇ ಬಾರಿ ಆರಿಸಿ (ಫೋನ್‌ನ Downloads ನಲ್ಲಿ ಇರುತ್ತವೆ).</li></ol></details>');
-  h+=(EN?"<div class=\"card\"><h3>Linked backups</h3>":'<div class="card"><h3>ಜೋಡಿಸಿದ backup ಗಳು</h3>')+['hs','sal','sip'].map(k=>{const x=L[k];
-    const op=L.urls[k]?'<a class="btn sm ghost" href="'+esc(L.urls[k])+(EN?"\" target=\"_blank\" rel=\"noopener\">Open ↗</a>":'" target="_blank" rel="noopener">ತೆರೆಯಿರಿ ↗</a>'):'';
-    if(!x)return'<div class="mrow"><span>'+esc(LINK_APPS[k])+(EN?"<small>Not linked yet</small></span>":'<small>ಇನ್ನೂ ಜೋಡಿಸಿಲ್ಲ</small></span>')+op+'</div>';
-    const a=ageDays(x.savedAt);
-    return'<div class="mrow"><span>'+esc(LINK_APPS[k])+(x.locked?' 🔒':'')+'<small>Backup: '+(x.savedAt?fmtDate(istDate(x.savedAt)):'—')+(a!=null?' · <span class="'+(a>=7?'warn':'')+'">'+(a===0?(EN?"Today":'ಇಂದು'):a+(EN?" days ago":' ದಿನದ ಹಿಂದೆ'))+'</span>':'')+(EN?" · last record ":' · ಕೊನೆಯ ದಾಖಲೆ ')+(x.last?fmtDate(x.last):'—')+(!x.last&&!Object.keys(x.months||{}).length?(EN?"<br><span class=\"warn\">No records found in this file. Make a new backup and choose again.</span>":'<br><span class="warn">ಈ file ನಲ್ಲಿ ಒಂದೂ ದಾಖಲೆ ಸಿಗಲಿಲ್ಲ. ಹೊಸ Backup ಮಾಡಿ ಮತ್ತೆ ಆರಿಸಿ.</span>'):'')+'</small></span><span class="mb">'+op+'<button class="btn sm ghost" data-act="linkDrop" data-k="'+k+(EN?"\">Remove</button></span></div>":'">ತೆಗೆಯಿರಿ</button></span></div>');}).join('')+
-    (EN?"<label class=\"f\" for=\"lkMain\">Choose backup files (all three at once)</label><input type=\"file\" id=\"lkMain\" class=\"lkFile\" multiple accept=\".json,.txt,application/json,text/plain\">":'<label class="f" for="lkMain">Backup file ಆರಿಸಿ (ಒಂದೇ ಬಾರಿ ಮೂರನ್ನೂ ಆರಿಸಬಹುದು)</label><input type="file" id="lkMain" class="lkFile" multiple accept=".json,.txt,application/json,text/plain">')+
-    (EN?"<p class=\"small muted\">A password file will ask for its password. It is not stored anywhere.</p></div>":'<p class="small muted">Password ಇರುವ file ಆದರೆ ಆ password ಕೇಳುತ್ತದೆ. ಅದನ್ನು ಎಲ್ಲೂ ಇಟ್ಟುಕೊಳ್ಳುವುದಿಲ್ಲ.</p></div>');
+  let h='<h2>'+TX('ಆ್ಯಪ್ ಜೋಡಣೆ','Link apps')+'</h2>'+(UI.sync?'<div class="notice">✓ '+esc(UI.sync)+'</div>':'')+pullHTML();
   const rows=linkRows(m);
   const more=rows.filter(r=>r.status==='more');
   h+='<div class="card"><h3>'+esc(monName(m))+(EN?" comparison</h3>":' ಹೋಲಿಕೆ</h3>')+(more.length>1?(EN?"<div class=\"row-btns\" style=\"margin-top:0\"><button class=\"btn sm\" data-act=\"linkAll\">Add the missed ":'<div class="row-btns" style="margin-top:0"><button class="btn sm" data-act="linkAll">ಬಿಟ್ಟುಹೋದ ')+more.length+(EN?" amounts (":' ಮೊತ್ತ (')+inr(sum(more.map(r=>r.gap)))+(EN?") at once</button></div>":') ಒಮ್ಮೆಗೆ ಸೇರಿಸಿ</button></div>'):'')+(m>curMon()?(EN?"<p class=\"small muted\">Next month. Nothing to compare yet.</p>":'<p class="small muted">ಮುಂದಿನ ತಿಂಗಳು. ಹೋಲಿಸಲು ಇನ್ನೂ ಏನೂ ಇಲ್ಲ.</p>'):rows.length?rows.map(r=>linkRowHTML(r,true)).join(''):(EN?"<p class=\"small muted\">Nothing to compare. Link a backup above.</p>":'<p class="small muted">ಹೋಲಿಸಲು ಏನೂ ಇಲ್ಲ. ಮೇಲೆ backup ಜೋಡಿಸಿ.</p>'))+
@@ -1963,7 +1998,7 @@ function hubHTML(){
   const b=(act,x,ic,k,e)=>'<button class="hub" data-act="'+act+'" data-x="'+x+'"><span>'+ic+'</span>'+TX(k,e)+'</button>';
   return '<div class="card"><h3>'+TX('ನನ್ನ ಎಲ್ಲಾ app ಗಳು','All my apps')+'</h3><div class="hubg">'+
     b('hubGo','plan','▤','ಬಜೆಟ್','Budget')+b('hubApp','sal','💼','ಸಂಬಳ','Salary')+b('hubApp','hs','🛒','ಮನೆ ಸ್ಟಾಕ್','Home Stock')+b('hubApp','sip','📈','SIP Tracker','SIP Tracker')+
-    b('hubGo','loan','🏦','ಸಾಲ','Loans')+b('hubGo','card','💳','Credit card','Credit card')+b('hubGo','save','🐷','ಉಳಿತಾಯ','Savings')+b('hubGo','lend','🤝','ಕೊಟ್ಟ ಹಣ','Money given')+b('hubGo','leak','❓','ಲೆಕ್ಕ ಸಿಗದ ಹಣ','Unknown spend')+'</div></div>';
+    b('hubGo','loan','🏦','ಸಾಲ','Loans')+b('hubGo','card','💳','Credit card','Credit card')+b('hubGo','save','🐷','ಉಳಿತಾಯ','Savings')+b('hubGo','lend','🤝','ಕೊಟ್ಟ ಹಣ','Money given')+b('hubGo','leak','❓','ಲೆಕ್ಕ ಸಿಗದ ಹಣ','Unknown spend')+'<button class="hub" data-act="tab" data-tab="link"><span>🔄</span>Backup</button>'+'</div></div>';
 }
 function openApp(k){
   const a=HUB_APPS[k];if(!a||$('#appWin'))return;
@@ -2072,6 +2107,9 @@ function adjustSheet(){
   };
 }
 const ACT={
+  pullNow:()=>{pullBackup(true);},
+  snapSave:()=>{deliverBackup('save');},
+  snapRestore:el=>{const x=SNAPS.find(y=>y.id===el.dataset.id);if(x)restoreFromText(x.txt,bkWhen(x.at));},
   carryZero:()=>{const m=UI.m,p=S.plans[m];if(!p||Demo.on)return;const old=p.carry;p.carry=0;render.force=true;render();persist(()=>Store.savePlan(m),TX('✓ ತೆಗೆಯಲಾಯಿತು','✓ Removed'),ok=>{if(!ok){p.carry=old;render.force=true;render();}});},
   adjust:()=>adjustSheet(),
   orderSeen:el=>{try{localStorage.setItem('mb_seen_order',el.dataset.id);}catch(e){}render.force=true;render();},
@@ -2216,6 +2254,7 @@ document.addEventListener('change',e=>{if(e.target.classList&&e.target.classList
 function startLocal(){
   if(loaded&&Store.mode==='cloud')return;
   Store.mode='local';S=Store.loadLocal();loaded=true;fresh=true;render.force=true;render();autoSync();
+  if(window.indexedDB)snapList().catch(()=>{}).then(()=>pullBackup(false));
 }
 function startCloud(db,uid){
   Store.mode='cloud';Store.col=db.collection('data/users/'+uid);

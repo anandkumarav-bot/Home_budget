@@ -2,7 +2,7 @@
    Online, every file is fetched fresh from the server first (so a new version arrives on the next open or a pull-down);
    offline, the kept copy is used. Entries live in the phone's storage (localStorage) and are never touched here.
    Only this app's own caches (mane-budget-*) are deleted; the other apps on the same github.io address keep theirs. */
-const C='mane-budget-1.9';
+const C='mane-budget-2.0';
 const F=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('mane-budget-')&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
