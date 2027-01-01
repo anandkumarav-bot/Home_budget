@@ -256,7 +256,7 @@ function langBoot(){
 }
 langBoot();
 /* ================= basics ================= */
-const APP='mane-budget',FORMAT=1,APP_VER='2.16',BK_PREFIX='Mane Budget Backup',LS_KEY='mb.v1';
+const APP='mane-budget',FORMAT=1,APP_VER='2.17',BK_PREFIX='Mane Budget Backup',LS_KEY='mb.v1';
 const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>Array.from((r||document).querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r2=x=>Math.round((+x||0)*100)/100;
@@ -483,7 +483,7 @@ function applyBackups(got){
       if(cur){
         if(!cur.src)return;
         if(cur.a===w.a&&cur.c===w.c&&cur.d===w.d&&(!w.ac||cur.ac===w.ac)&&(w.t!=='tr'||cur.to===w.to)&&(r.k!=='hs'||cur.n===w.n))return;
-        const t=Object.assign({},cur,{a:w.a,c:w.c,d:w.d},r.k==='hs'?{n:w.n}:{},w.ac?{ac:w.ac}:{},w.t==='tr'?{to:w.to}:{});S.txns[i]=t;res.put.push(t);res.upd++;return;
+        const t=Object.assign({},cur,{t:w.t,a:w.a,c:w.c,d:w.d},r.k==='hs'?{n:w.n}:{},w.ac?{ac:w.ac}:{},w.t==='tr'?{to:w.to}:{});S.txns[i]=t;res.put.push(t);res.upd++;return;
       }
       /* already typed by hand: same day (salary: same month), same category, same amount */
       const hand=S.txns.find(t=>!t.src&&t.id.indexOf('ln_')!==0&&!used.has(t.id)&&t.t===w.t&&t.c===w.c&&(r.k==='sal'?monOf(t.d)===monOf(w.d):t.d===w.d)&&Math.abs(t.a-w.a)<=S.link.tol);
