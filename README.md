@@ -1,4 +1,4 @@
-# ಮನೆ ಬಜೆಟ್ (Mane Budget) 2.3
+# ಮನೆ ಬಜೆಟ್ (Mane Budget) 2.4
 
 ## GitHub ಗೆ ಹಾಕುವುದು
 1. ಹೊಸ repository ಮಾಡಿ: `mane-budget` (ಈ app ಗೆ ಮಾತ್ರ).
@@ -26,6 +26,9 @@ Restore: ⚙ → Restore → file ಆರಿಸಿ → Drive → Home Budget → 
 - ನೆಟ್ ಇರುವಾಗ ಆ್ಯಪ್ ತೆರೆದರೆ ಹೊಸ ಆವೃತ್ತಿ ತಾನಾಗಿ ಬರುತ್ತದೆ, entries ಹಾಗೆಯೇ ಇರುತ್ತವೆ.
 - ಫೋನ್‌ನ install ಆದ ಆ್ಯಪ್‌ನಲ್ಲಿ ಮೇಲಿನಿಂದ ಕೆಳಗೆ ಎಳೆದು ಬಿಟ್ಟರೆ ಆಗಲೇ update ನೋಡುತ್ತದೆ.
 - Update ಆದಾಗ "ಮನೆ ಬಜೆಟ್ X ಗೆ update ಆಗಿದೆ" ಎಂದು ತೋರಿಸುತ್ತದೆ.
+
+## 2.4
+- Bank RD – ನನ್ನದು ವಿಭಾಗ, Post Office SB ಖಾತೆ; Home Stock ನ RD ಹೂಡಿಕೆ entry ತಾನಾಗಿ ಬರುತ್ತದೆ.
 
 ## 2.3
 - Lab test, scan, clinic ಖರ್ಚುಗಳು (account ಹೆಸರು ಅಥವಾ Note ನಲ್ಲಿದ್ದರೆ) ವೈದ್ಯಕೀಯ ವಿಭಾಗಕ್ಕೆ.
