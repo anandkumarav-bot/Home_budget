@@ -254,7 +254,7 @@ function langBoot(){
 }
 langBoot();
 /* ================= basics ================= */
-const APP='mane-budget',FORMAT=1,APP_VER='2.0',BK_PREFIX='Mane Budget Backup',LS_KEY='mb.v1';
+const APP='mane-budget',FORMAT=1,APP_VER='2.1',BK_PREFIX='Mane Budget Backup',LS_KEY='mb.v1';
 const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>Array.from((r||document).querySelectorAll(s));
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r2=x=>Math.round((+x||0)*100)/100;
@@ -313,6 +313,14 @@ function anyDate(s){s=String(s==null?'':s).trim();let m;
   if((m=s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/)))return m[1]+'-'+pad(m[2])+'-'+pad(m[3]);
   if((m=s.match(/^(\d{1,2})[-\/. ](\d{1,2})[-\/. ](\d{4})$/)))return m[3]+'-'+pad(m[2])+'-'+pad(m[1]);
   return null;}
+/* Home Stock's expense entries (Expense Helper / Smart Entry): only expense ledgers paid from cash or bank. Purchases, savings, loans and loan interest are left out */
+const HSX_CAT=[[/medicine|hospital|doctor/i,'c_med'],[/electricity/i,'c_elec'],[/mobile/i,'c_mobile'],[/lpg/i,'c_gas'],[/school|books/i,'c_edu'],[/festival|wedding|gift/i,'c_fest'],[/clothes|shoes/i,'c_shop']];
+function hsExpenses(data){
+  const F=data&&data.fa;if(!F||!Array.isArray(F.l)||!Array.isArray(F.v))return[];
+  const led={};F.l.forEach(l=>{if(l&&l.n)led[l.n]=l;});
+  return F.v.filter(v=>{const d=led[v&&v.dr],c=led[v&&v.cr];return d&&c&&c.c&&(d.g==='IE'||d.g==='DE')&&!/^Interest/.test(d.n)&&isDate(v.d)&&+v.a>0;})
+    .map(v=>{const m=HSX_CAT.find(x=>x[0].test(v.dr));return{id:String(v.id),d:v.d,a:r2(+v.a),c:m?m[1]:'c_misc',cash:/cash/i.test(v.cr),n:String(v.dr).slice(0,80)};});
+}
 function hsSum(data){
   const months={},days={};let last=null,rows=0;
   for(const k in(data.d||{})){if(!isDate(k))continue;const rs=(data.d[k]&&data.d[k].rows)||[];
@@ -321,7 +329,8 @@ function hsSum(data){
   for(const m in months)for(const f in months[m])months[m][f]=r2(months[m][f]);
   const info={items:0,low:0,out:0};
   for(const id in(data.s||{})){const x=data.s[id]||{},q=+x.q||0,mn=+x.m||0;if(!q&&!mn)continue;info.items++;if(q<=0)info.out++;else if(q<=mn)info.low++;}
-  return{months,days,last,rows,info};
+  const exp=hsExpenses(data);exp.forEach(e=>{rows++;if(!last||e.d>last)last=e.d;});
+  return{months,days,exp,last,rows,info};
 }
 function sipSum(b){
   const months={},days={};let last=null,rows=0;
@@ -388,6 +397,7 @@ function wantedFrom(r){
   const out=[],L=S.link;
   if(r.k==='hs')for(const d in r.days){const x=r.days[d];
     [['d','hsDaily','Home Stock · Daily buy'],['m','hsMonthly','Home Stock · Monthly buy'],['f','hsFuel',(EN?"Home Stock · Fuel":'Home Stock · ಇಂಧನ')]].forEach(z=>{if(x[z[0]]>0)out.push({id:'ln_hs_'+d+'_'+z[0],d,t:'exp',c:L.map[z[1]],a:r2(x[z[0]]),n:z[2]});});}
+  if(r.k==='hs')(r.exp||[]).forEach(e=>{const a=S.accounts.find(x=>x.kind===(e.cash?'cash':'bank'));out.push({id:'ln_hs_x'+e.id,d:e.d,t:'exp',c:catById(e.c)?e.c:'c_misc',a:e.a,n:'Home Stock · '+e.n,ac:a?a.id:''});});
   if(r.k==='sip')for(const d in r.days)out.push({id:'ln_sip_'+d,d,t:'exp',c:L.map.sip,a:r2(r.days[d]),n:'SIP Tracker'});
   if(r.k==='sal')for(const m in r.months){const x=r.months[m],a=x.bank>0?x.bank:x.net;
     if(a>0)out.push({id:'ln_sal_'+m,d:addMon(m,L.salShift)+'-01',t:'inc',c:L.map.sal,a:r2(a),n:(EN?"Salary app · ":'ಸಂಬಳ ಆ್ಯಪ್ · ')+monName(m)+(EN?" salary":' ಸಂಬಳ')});}
@@ -401,7 +411,7 @@ function applyBackups(got){
   const skip=new Set(S.link.skip),used=new Set();
   got.forEach(r=>{
     if(!r.rows)return;
-    r.min=r.k==='sal'?Object.keys(r.months).sort().map(m=>addMon(m,S.link.salShift)+'-01')[0]:Object.keys(r.days||{}).sort()[0];
+    r.min=r.k==='sal'?Object.keys(r.months).sort().map(m=>addMon(m,S.link.salShift)+'-01')[0]:Object.keys(r.days||{}).concat((r.exp||[]).map(e=>e.d)).sort()[0];
     const pre='ln_'+r.k+'_',seen=new Set();
     wantedFrom(r).forEach(w=>{
       seen.add(w.id);
@@ -416,7 +426,7 @@ function applyBackups(got){
       /* already typed by hand: same day (salary: same month), same category, same amount */
       const hand=S.txns.find(t=>!t.src&&t.id.indexOf('ln_')!==0&&!used.has(t.id)&&t.t===w.t&&t.c===w.c&&(r.k==='sal'?monOf(t.d)===monOf(w.d):t.d===w.d)&&Math.abs(t.a-w.a)<=S.link.tol);
       if(hand){used.add(hand.id);res.same++;return;}
-      const t={id:w.id,d:w.d,t:w.t,a:w.a,c:w.c,ac:syncAcc(r.k),n:w.n,at:new Date().toISOString(),src:r.k};
+      const t={id:w.id,d:w.d,t:w.t,a:w.a,c:w.c,ac:w.ac||syncAcc(r.k),n:w.n,at:new Date().toISOString(),src:r.k};
       S.txns.push(t);res.put.push(t);res.add++;
     });
     /* removed in the other app: remove the untouched auto entry too */
